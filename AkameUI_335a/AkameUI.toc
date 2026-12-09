@@ -2,7 +2,7 @@
 ## Title: |cffdc2626Akame|r|cffffffffUI|r
 ## Notes: Suite QoL Full WotLK 3.3.5a del fork de EllesmereUI por Akame Studio. Interfaz oscura obsidiana y carmesi. Usa /akameui, /aui o /eui.
 ## Author: Akame Studio (github.com/faqperez/AkameUI)
-## Version: 2.5.0
+## Version: 2.5.1
 ## SavedVariables: AkameUIDB
 
 AkameUI_Core.lua

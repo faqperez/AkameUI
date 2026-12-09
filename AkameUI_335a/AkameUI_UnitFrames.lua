@@ -18,6 +18,15 @@ local function HideRegion(region)
     if not region then return end
     if region.SetAlpha then region:SetAlpha(0) end
     if region.Hide then region:Hide() end
+    if not region._akameHideHooked and region.Show then
+        region._akameHideHooked = true
+        hooksecurefunc(region, "Show", function(self)
+            if AkameUI.db and AkameUI.db.unitframes and AkameUI.db.unitframes.enabled and AkameUI.db.unitframes.hideBlizzardArt then
+                if self.SetAlpha then self:SetAlpha(0) end
+                self:Hide()
+            end
+        end)
+    end
 end
 
 local function ApplyBarTexture(bar)
@@ -257,7 +266,12 @@ local function GetUnitConfigs()
                 PlayerFrameBackground,
                 PlayerFrameVehicleTexture,
                 PlayerPortrait,
+                PlayerFrameFlash,
                 PlayerStatusTexture,
+                PlayerStatusGlow,
+                PlayerRestGlow,
+                PlayerRestIcon,
+                PlayerAttackIcon,
                 PlayerAttackGlow,
                 PlayerAttackBackground,
                 PlayerFrameGroupIndicator,
@@ -283,6 +297,8 @@ local function GetUnitConfigs()
                 TargetFrameBackground,
                 TargetFrameNameBackground,
                 TargetFramePortrait,
+                TargetFrameFlash,
+                TargetFrameNumericalThreat,
                 TargetFrameTextureFrameLevelText,
                 TargetFrameTextureFrameHighLevelTexture,
             },
@@ -306,6 +322,8 @@ local function GetUnitConfigs()
                 FocusFrameBackground,
                 FocusFrameNameBackground,
                 FocusFramePortrait,
+                FocusFrameFlash,
+                FocusFrameNumericalThreat,
                 FocusFrameTextureFrameLevelText,
                 FocusFrameTextureFrameHighLevelTexture,
             },

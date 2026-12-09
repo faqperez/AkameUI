@@ -80,8 +80,11 @@ local function ApplySavedPosition(spec)
     local target = spec.getTarget()
     if not target then return end
 
+    if target.SetMovable then
+        target:SetMovable(true)
+    end
     if target.SetUserPlaced then
-        target:SetUserPlaced(true)
+        pcall(target.SetUserPlaced, target, true)
     end
     target:ClearAllPoints()
     target:SetPoint(pos.point, UIParent, pos.point, pos.x or 0, pos.y or 0)
@@ -349,10 +352,23 @@ end
 function EM:Init()
     self:Apply()
 
+    for _, fnName in ipairs({ "UIParent_ManageFramePositions", "PlayerFrame_ToPlayerArt", "PlayerFrame_ResetPosition" }) do
+        if type(_G[fnName]) == "function" then
+            hooksecurefunc(fnName, function()
+                if not InCombatLockdown() then
+                    EM:Apply()
+                end
+            end)
+        end
+    end
+
     local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-    ev:SetScript("OnEvent", function()
-        if isUnlocked then
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_ENTERING_WORLD" then
+            EM:Apply()
+        elseif isUnlocked then
             AkameUI:SetEditMode(false)
         end
     end)

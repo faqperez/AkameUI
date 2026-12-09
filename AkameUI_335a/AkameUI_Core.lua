@@ -8,7 +8,7 @@ local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 
-AkameUI.Version = "2.5.0"
+AkameUI.Version = "2.5.1"
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
