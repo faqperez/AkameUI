@@ -1,10 +1,10 @@
 -------------------------------------------------------------------------------
 -- AkameUI_Options.lua
 -- Professional 2-column EllesmereUI-style options panel for WoW 3.3.5a.
--- Slash commands: /akameui, /aui, /eui
--- Features official Akame logo header (akame_logo.tga), left category sidebar,
--- right content area with custom toggles, sliders, texture selector, and
--- Apply / Reload UI footer.
+-- Slash commands: /akameui, /akameui move, /aui, /eui
+-- Features real EllesmereUI panel background (eui_panel_bg.tga) with soft dark
+-- overlay, crimson #DC2626 border, official Akame logo (akame_logo.tga),
+-- 9-tab sidebar, Edit Mode unlock button, and Apply / Reload UI footer.
 -------------------------------------------------------------------------------
 
 local AkameUI = _G.AkameUI
@@ -28,7 +28,7 @@ local function CreateSectionHeader(parent, title, subtitle, yOffset)
     hdr:SetText(title)
 
     local line = AkameUI:CreateSolidTexture(parent, "ARTWORK",
-        AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.85)
+        AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.90)
     line:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 0, -4)
     line:SetWidth(42)
     line:SetHeight(2)
@@ -54,7 +54,6 @@ local function CreateToggle(parent, label, desc, getter, setter, yOffset)
     row:SetHeight(desc and 40 or 28)
     AkameUI:CreateBackdrop(row, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
 
-    -- Pill switch track on the right
     local track = CreateFrame("Frame", nil, row)
     track:SetWidth(36)
     track:SetHeight(18)
@@ -114,7 +113,7 @@ local function CreateToggle(parent, label, desc, getter, setter, yOffset)
 
     Refresh()
     table.insert(widgets, Refresh)
-    return yOffset - (desc and 46 or 34)
+    return yOffset - (desc and 45 or 33)
 end
 
 local sliderCounter = 0
@@ -123,24 +122,24 @@ local function CreateSlider(parent, label, minVal, maxVal, step, fmt, getter, se
     local box = CreateFrame("Frame", nil, parent)
     box:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, yOffset)
     box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -18, yOffset)
-    box:SetHeight(48)
+    box:SetHeight(46)
     AkameUI:CreateBackdrop(box, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
 
     local lbl = box:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(lbl, 11, "", true)
     lbl:SetTextColor(AkameUI.Colors.text[1], AkameUI.Colors.text[2], AkameUI.Colors.text[3], 1)
-    lbl:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -7)
+    lbl:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -6)
     lbl:SetText(label)
 
     local valFS = box:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(valFS, 11, "", true)
     valFS:SetTextColor(AkameUI.Colors.accentHover[1], AkameUI.Colors.accentHover[2], AkameUI.Colors.accentHover[3], 1)
-    valFS:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -7)
+    valFS:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -6)
 
     local slider = CreateFrame("Slider", "AkameUISlider" .. sliderCounter, box)
     slider:SetOrientation("HORIZONTAL")
-    slider:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 10)
-    slider:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 10)
+    slider:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 9)
+    slider:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 9)
     slider:SetHeight(12)
     slider:SetMinMaxValues(minVal, maxVal)
     slider:SetValueStep(step)
@@ -171,7 +170,7 @@ local function CreateSlider(parent, label, minVal, maxVal, step, fmt, getter, se
 
     Refresh()
     table.insert(widgets, Refresh)
-    return yOffset - 54
+    return yOffset - 52
 end
 
 local function CreateActionButton(parent, text, width, height, isPrimary)
@@ -184,7 +183,7 @@ local function CreateActionButton(parent, text, width, height, isPrimary)
     AkameUI:CreateBackdrop(btn, bgCol, bdCol, 1)
 
     local fs = btn:CreateFontString(nil, "OVERLAY")
-    AkameUI:SetFont(fs, 11, "", true)
+    AkameUI:SetFont(fs, 10.5, "", true)
     fs:SetTextColor(AkameUI.Colors.text[1], AkameUI.Colors.text[2], AkameUI.Colors.text[3], 1)
     fs:SetPoint("CENTER", btn, "CENTER", 0, 0)
     fs:SetText(text)
@@ -198,7 +197,7 @@ local function CreateActionButton(parent, text, width, height, isPrimary)
         end
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(bgCol[1], bgCol[2], bgCol[3], bgCol[4] or 0.95)
+        self:SetBackdropColor(bgCol[1], bgCol[2], bgCol[3], bgCol[4] or 0.90)
         self:SetBackdropBorderColor(bdCol[1], bdCol[2], bdCol[3], bdCol[4] or 1)
     end)
 
@@ -213,7 +212,7 @@ local function SelectTab(tabKey)
     for key, btn in pairs(tabButtons) do
         local isSelected = (key == tabKey)
         if isSelected then
-            btn:SetBackdropColor(AkameUI.Colors.accentDim[1], AkameUI.Colors.accentDim[2], AkameUI.Colors.accentDim[3], 0.24)
+            btn:SetBackdropColor(AkameUI.Colors.accentDim[1], AkameUI.Colors.accentDim[2], AkameUI.Colors.accentDim[3], 0.28)
             btn._indicator:Show()
             btn._label:SetTextColor(1, 1, 1, 1)
         else
@@ -238,20 +237,25 @@ local function RefreshAllWidgets()
 end
 
 -------------------------------------------------------------------------------
--- Build the 5 Tab Pages
+-- Build all 9 Tab Pages
 -------------------------------------------------------------------------------
 local function BuildPages(contentArea)
-    -- 1. GENERAL
-    local pGen = CreateFrame("Frame", nil, contentArea)
-    pGen:SetAllPoints(contentArea)
-    tabPages["General"] = pGen
+    local function NewPage(key, visible)
+        local p = CreateFrame("Frame", nil, contentArea)
+        p:SetAllPoints(contentArea)
+        if not visible then p:Hide() end
+        tabPages[key] = p
+        return p
+    end
 
+    -- 1. GENERAL
+    local pGen = NewPage("General", true)
     local y = CreateSectionHeader(pGen, "General",
-        "Ajustes globales de escala, texturas del fork y mensajes de inicio.", -16)
+        "Escala global, texturas reales de EllesmereUI y Modo Edicion de marcos.", -14)
 
     y = CreateToggle(pGen,
         "Aplicar escala de UI personalizada",
-        "Sobrescribe la escala global de WoW usando el slider inferior.",
+        "Aplica inmediatamente al entrar al mundo (sin diferencias tras Reload).",
         function() return AkameUI.db.general.applyUIScale end,
         function(v) AkameUI.db.general.applyUIScale = v end, y)
 
@@ -261,7 +265,7 @@ local function BuildPages(contentArea)
 
     y = CreateToggle(pGen,
         "Textura de barras: Gradiente suave (fork)",
-        "Desactivado = Flat Solido (blank.tga) | Activado = Gradiente (gradient-light.tga).",
+        "Desactivado = Flat Solido | Activado = Gradiente (statusbar_gradient.tga).",
         function() return AkameUI.db.general.statusbarStyle == "gradient" end,
         function(v) AkameUI.db.general.statusbarStyle = v and "gradient" or "flat" end, y)
 
@@ -271,14 +275,19 @@ local function BuildPages(contentArea)
         function() return AkameUI.db.general.welcomeMessage end,
         function(v) AkameUI.db.general.welcomeMessage = v end, y)
 
-    -- 2. UNITFRAMES
-    local pUF = CreateFrame("Frame", nil, contentArea)
-    pUF:SetAllPoints(contentArea)
-    pUF:Hide()
-    tabPages["UnitFrames"] = pUF
+    -- Prominent Edit Mode button inside General tab
+    local editBtn = CreateActionButton(pGen, "Desbloquear / Mover Marcos (/akameui move)", 300, 30, true)
+    editBtn:SetPoint("TOPLEFT", pGen, "TOPLEFT", 18, y - 6)
+    editBtn:SetScript("OnClick", function()
+        if AkameUI.ToggleEditMode then
+            AkameUI:ToggleEditMode()
+        end
+    end)
 
+    -- 2. UNITFRAMES
+    local pUF = NewPage("UnitFrames", false)
     y = CreateSectionHeader(pUF, "UnitFrames",
-        "Estilo moderno plano para Player, Target, Focus, Pet y Target-of-Target.", -16)
+        "Estilo moderno plano para Player, Target, Focus, Pet y Target-of-Target.", -14)
 
     y = CreateToggle(pUF,
         "Activar estilo AkameUI en UnitFrames",
@@ -304,14 +313,39 @@ local function BuildPages(contentArea)
         function() return AkameUI.db.unitframes.showPercent end,
         function(v) AkameUI.db.unitframes.showPercent = v end, y)
 
-    -- 3. ACTIONBARS
-    local pAB = CreateFrame("Frame", nil, contentArea)
-    pAB:SetAllPoints(contentArea)
-    pAB:Hide()
-    tabPages["ActionBars"] = pAB
+    -- 3. GROUPFRAMES (Party & Raid)
+    local pGF = NewPage("GroupFrames", false)
+    y = CreateSectionHeader(pGF, "Grupo y Banda (Party / Raid)",
+        "Estiliza PartyMemberFrame1..4 y Raid Pullouts con gradiente y colores de clase.", -14)
 
+    y = CreateToggle(pGF,
+        "Activar estilo EllesmereUI en Party y Raid",
+        "Barras con statusbar_gradient.tga, borde 1px oscuro y barra de mana fina.",
+        function() return AkameUI.db.groupframes.enabled end,
+        function(v) AkameUI.db.groupframes.enabled = v end, y)
+
+    y = CreateToggle(pGF,
+        "Ocultar arte y retratos clasicos de Grupo",
+        "Tarjetas planas compactas para los 4 miembros del grupo.",
+        function() return AkameUI.db.groupframes.hideBlizzardArt end,
+        function(v) AkameUI.db.groupframes.hideBlizzardArt = v end, y)
+
+    y = CreateToggle(pGF,
+        "Colorear vida por clase en Grupo / Raid",
+        "Aplica el color de clase oficial de WoW en cada barra de salud.",
+        function() return AkameUI.db.groupframes.classColorHealth end,
+        function(v) AkameUI.db.groupframes.classColorHealth = v end, y)
+
+    y = CreateToggle(pGF,
+        "Mostrar porcentaje de vida en Grupo",
+        "Muestra % a la derecha de cada tarjeta de grupo.",
+        function() return AkameUI.db.groupframes.showPercent end,
+        function(v) AkameUI.db.groupframes.showPercent = v end, y)
+
+    -- 4. ACTIONBARS
+    local pAB = NewPage("ActionBars", false)
     y = CreateSectionHeader(pAB, "ActionBars",
-        "Botones planos con recorte limpio de iconos, bordes 1px y highlight carmesi.", -16)
+        "Botones planos con recorte limpio de iconos, bordes 1px y highlight carmesi.", -14)
 
     y = CreateToggle(pAB,
         "Activar estilo AkameUI en ActionBars",
@@ -349,14 +383,10 @@ local function BuildPages(contentArea)
         function() return AkameUI.db.actionbars.showHotkeys end,
         function(v) AkameUI.db.actionbars.showHotkeys = v end, y)
 
-    -- 4. CASTBAR
-    local pCB = CreateFrame("Frame", nil, contentArea)
-    pCB:SetAllPoints(contentArea)
-    pCB:Hide()
-    tabPages["Castbar"] = pCB
-
+    -- 5. CASTBAR
+    local pCB = NewPage("Castbar", false)
     y = CreateSectionHeader(pCB, "Castbar",
-        "Barra de casteo plana centrada con chispa del fork, icono y temporizador.", -16)
+        "Barra de casteo plana centrada con chispa del fork, icono y temporizador.", -14)
 
     y = CreateToggle(pCB,
         "Activar Castbar AkameUI",
@@ -388,14 +418,52 @@ local function BuildPages(contentArea)
         function() return AkameUI.db.castbar.posY end,
         function(v) AkameUI.db.castbar.posY = v end, y)
 
-    -- 5. MINIMAP
-    local pMM = CreateFrame("Frame", nil, contentArea)
-    pMM:SetAllPoints(contentArea)
-    pMM:Hide()
-    tabPages["Minimap"] = pMM
+    -- 6. COOLDOWNS
+    local pCD = NewPage("Cooldowns", false)
+    y = CreateSectionHeader(pCD, "Cooldown Tracker (CDM)",
+        "Barra integrada sobre la Castbar con hechizos activos en cooldown (>1.5s y <300s).", -14)
 
+    y = CreateToggle(pCD,
+        "Activar Cooldown Tracker integrado",
+        "Escanea el libro de hechizos cada 0.2s sin depender de WeakAuras.",
+        function() return AkameUI.db.cooldowns.enabled end,
+        function(v) AkameUI.db.cooldowns.enabled = v end, y)
+
+    y = CreateSlider(pCD, "Tamano de Iconos (px)", 24, 48, 2, "%d px",
+        function() return AkameUI.db.cooldowns.iconSize end,
+        function(v) AkameUI.db.cooldowns.iconSize = v end, y)
+
+    y = CreateSlider(pCD, "Maximo de Iconos Visibles", 3, 8, 1, "%d iconos",
+        function() return AkameUI.db.cooldowns.maxIcons end,
+        function(v) AkameUI.db.cooldowns.maxIcons = v end, y)
+
+    y = CreateSlider(pCD, "Espaciado entre Iconos (px)", 2, 14, 1, "%d px",
+        function() return AkameUI.db.cooldowns.spacing end,
+        function(v) AkameUI.db.cooldowns.spacing = v end, y)
+
+    -- 7. NAMEPLATES
+    local pNP = NewPage("Nameplates", false)
+    y = CreateSectionHeader(pNP, "Nameplates",
+        "Placas de nombre limpias con textura plana del fork, borde 1px y EUI Highway.", -14)
+
+    y = CreateToggle(pNP,
+        "Activar Nameplates estilo EllesmereUI",
+        "Hook liviano cada 0.15s en WorldFrame para estilizar placas nuevas.",
+        function() return AkameUI.db.nameplates.enabled end,
+        function(v) AkameUI.db.nameplates.enabled = v end, y)
+
+    y = CreateSlider(pNP, "Ancho de Nameplate (px)", 85, 160, 2, "%d px",
+        function() return AkameUI.db.nameplates.width end,
+        function(v) AkameUI.db.nameplates.width = v end, y)
+
+    y = CreateSlider(pNP, "Alto de Barra de Vida (px)", 6, 18, 1, "%d px",
+        function() return AkameUI.db.nameplates.height end,
+        function(v) AkameUI.db.nameplates.height = v end, y)
+
+    -- 8. MINIMAP
+    local pMM = NewPage("Minimap", false)
     y = CreateSectionHeader(pMM, "Minimap",
-        "Minimapa cuadrado limpio con zoom por rueda, zona, reloj y coordenadas.", -16)
+        "Minimapa cuadrado con zoom por rueda, zona, reloj, coords y boton redondo oficial.", -14)
 
     y = CreateToggle(pMM,
         "Activar Minimapa AkameUI",
@@ -431,22 +499,57 @@ local function BuildPages(contentArea)
         end, y)
 
     y = CreateToggle(pMM,
-        "Mostrar boton emblema Akame en el minimapa",
-        "Acceso rapido con akame_icon.tga para abrir /akameui.",
+        "Mostrar boton redondo Akame en el minimapa",
+        "Boton 31x31 oficial con MiniMap-TrackingBorder y akame_icon.tga.",
         function() return AkameUI.db.minimap.showAkameButton end,
         function(v) AkameUI.db.minimap.showAkameButton = v end, y)
+
+    -- 9. QoL
+    local pQoL = NewPage("QoL", false)
+    y = CreateSectionHeader(pQoL, "Calidad de Vida (QoL)",
+        "Automatizacion de mercaderes y limpieza visual del marco de chat.", -14)
+
+    y = CreateToggle(pQoL,
+        "Activar modulo QoL",
+        "Interruptor maestro para auto-venta, auto-reparacion y chat limpio.",
+        function() return AkameUI.db.qol.enabled end,
+        function(v) AkameUI.db.qol.enabled = v end, y)
+
+    y = CreateToggle(pQoL,
+        "Auto-vender objetos grises al abrir mercader",
+        "Vende automaticamente todos los objetos de calidad gris (quality == 0).",
+        function() return AkameUI.db.qol.autoSellGrey end,
+        function(v) AkameUI.db.qol.autoSellGrey = v end, y)
+
+    y = CreateToggle(pQoL,
+        "Auto-reparar armadura en mercaderes",
+        "Repara automaticamente tu equipo al hablar con un vendedor reparador.",
+        function() return AkameUI.db.qol.autoRepair end,
+        function(v) AkameUI.db.qol.autoRepair = v end, y)
+
+    y = CreateToggle(pQoL,
+        "Priorizar fondos del Banco de Hermandad al reparar",
+        "Usa fondos de hermandad si tienes permiso; si no, usa tu oro.",
+        function() return AkameUI.db.qol.useGuildRepair end,
+        function(v) AkameUI.db.qol.useGuildRepair = v end, y)
+
+    y = CreateToggle(pQoL,
+        "Limpieza visual del Chat + Scroll con rueda",
+        "Oculta botones laterales molestos del chat y habilita scroll con rueda.",
+        function() return AkameUI.db.qol.cleanChat end,
+        function(v) AkameUI.db.qol.cleanChat = v end, y)
 end
 
 -------------------------------------------------------------------------------
--- Main 2-Column Options Frame (EllesmereUI Architecture)
+-- Main 2-Column Options Frame (Real EllesmereUI eui_panel_bg.tga + #DC2626)
 -------------------------------------------------------------------------------
 local function CreateOptionsFrame()
     if mainFrame then return mainFrame end
 
     local f = CreateFrame("Frame", "AkameUI_OptionsFrame", UIParent)
-    f:SetWidth(660)
-    f:SetHeight(490)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetWidth(690)
+    f:SetHeight(510)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 15)
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -455,8 +558,21 @@ local function CreateOptionsFrame()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
 
-    AkameUI:CreateBackdrop(f, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+    -- Crimson #DC2626 outer border frame
+    AkameUI:CreateBackdrop(f, { 0.03, 0.03, 0.05, 0.96 }, AkameUI.Colors.accent, 1)
     table.insert(UISpecialFrames, "AkameUI_OptionsFrame")
+
+    -- Real EllesmereUI dark artwork background texture (media/eui_panel_bg.tga)
+    local artBg = f:CreateTexture(nil, "BACKGROUND")
+    artBg:SetTexture(AkameUI.Media.PANEL_BG)
+    artBg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    artBg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    artBg:SetAlpha(0.92)
+
+    -- Soft obsidian dark overlay over the artwork for crisp legibility
+    local darkOverlay = AkameUI:CreateSolidTexture(f, "BORDER", 0.03, 0.03, 0.05, 0.68)
+    darkOverlay:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    darkOverlay:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
 
     -- Top 2px Akame Crimson signature accent bar
     local topStrip = AkameUI:CreateSolidTexture(f, "OVERLAY",
@@ -469,11 +585,11 @@ local function CreateOptionsFrame()
     local header = CreateFrame("Frame", nil, f)
     header:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -3)
     header:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -3)
-    header:SetHeight(58)
-    AkameUI:CreateBackdrop(header, AkameUI.Colors.sidebar, AkameUI.Colors.borderDark, 0)
+    header:SetHeight(56)
+    AkameUI:CreateBackdrop(header, { 0.04, 0.04, 0.06, 0.85 }, AkameUI.Colors.borderDark, 0)
 
     local headerDivider = AkameUI:CreateSolidTexture(header, "OVERLAY",
-        AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
+        AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.55)
     headerDivider:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
     headerDivider:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
     headerDivider:SetHeight(1)
@@ -481,15 +597,15 @@ local function CreateOptionsFrame()
     -- Official Akame Studio Logo (akame_logo.tga, 512x256 -> 2:1 aspect ratio)
     local logo = header:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(AkameUI.Media.LOGO_FULL)
-    logo:SetWidth(104)
-    logo:SetHeight(52)
+    logo:SetWidth(100)
+    logo:SetHeight(50)
     logo:SetPoint("LEFT", header, "LEFT", 14, 0)
 
     -- Title & Edition Badge next to logo
     local titleFS = header:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(titleFS, 15, "", true)
     titleFS:SetPoint("LEFT", logo, "RIGHT", 10, 6)
-    titleFS:SetText("|cffdc2626AKAME|r|cffffffffUI|r")
+    titleFS:SetText("|cffdc2626AKAME|r|cffffffffUI|r  |cff9ca3afQoL Suite|r")
 
     local subFS = header:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(subFS, 10, "", false)
@@ -506,17 +622,17 @@ local function CreateOptionsFrame()
     local footer = CreateFrame("Frame", nil, f)
     footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
     footer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-    footer:SetHeight(46)
-    AkameUI:CreateBackdrop(footer, AkameUI.Colors.sidebar, AkameUI.Colors.borderDark, 0)
+    footer:SetHeight(44)
+    AkameUI:CreateBackdrop(footer, { 0.04, 0.04, 0.06, 0.88 }, AkameUI.Colors.borderDark, 0)
 
     local footerDivider = AkameUI:CreateSolidTexture(footer, "OVERLAY",
-        AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
+        AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 0.90)
     footerDivider:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
     footerDivider:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0)
     footerDivider:SetHeight(1)
 
-    local resetBtn = CreateActionButton(footer, "Restaurar Defaults", 136, 26, false)
-    resetBtn:SetPoint("LEFT", footer, "LEFT", 14, 0)
+    local resetBtn = CreateActionButton(footer, "Restaurar Defaults", 128, 26, false)
+    resetBtn:SetPoint("LEFT", footer, "LEFT", 12, 0)
     resetBtn:SetScript("OnClick", function()
         AkameUI:ResetDB()
         RefreshAllWidgets()
@@ -524,14 +640,22 @@ local function CreateOptionsFrame()
         AkameUI:Print("Valores por defecto restaurados.")
     end)
 
-    local reloadBtn = CreateActionButton(footer, "Aplicar y Recargar UI", 156, 26, true)
-    reloadBtn:SetPoint("RIGHT", footer, "RIGHT", -14, 0)
+    local moveBtn = CreateActionButton(footer, "Desbloquear / Mover Marcos", 174, 26, false)
+    moveBtn:SetPoint("LEFT", resetBtn, "RIGHT", 8, 0)
+    moveBtn:SetScript("OnClick", function()
+        if AkameUI.ToggleEditMode then
+            AkameUI:ToggleEditMode()
+        end
+    end)
+
+    local reloadBtn = CreateActionButton(footer, "Aplicar y Recargar", 136, 26, true)
+    reloadBtn:SetPoint("RIGHT", footer, "RIGHT", -12, 0)
     reloadBtn:SetScript("OnClick", function()
         AkameUI:ApplyAll()
         ReloadUI()
     end)
 
-    local applyBtn = CreateActionButton(footer, "Aplicar", 92, 26, false)
+    local applyBtn = CreateActionButton(footer, "Aplicar", 80, 26, false)
     applyBtn:SetPoint("RIGHT", reloadBtn, "LEFT", -8, 0)
     applyBtn:SetScript("OnClick", function()
         AkameUI:ApplyAll()
@@ -542,28 +666,32 @@ local function CreateOptionsFrame()
     local sidebar = CreateFrame("Frame", nil, f)
     sidebar:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
     sidebar:SetPoint("BOTTOMLEFT", footer, "TOPLEFT", 0, 0)
-    sidebar:SetWidth(168)
-    AkameUI:CreateBackdrop(sidebar, AkameUI.Colors.sidebar, AkameUI.Colors.borderDark, 0)
+    sidebar:SetWidth(164)
+    AkameUI:CreateBackdrop(sidebar, { 0.04, 0.04, 0.06, 0.80 }, AkameUI.Colors.borderDark, 0)
 
     local sidebarBorder = AkameUI:CreateSolidTexture(sidebar, "OVERLAY",
-        AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
+        AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 0.85)
     sidebarBorder:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", 0, 0)
     sidebarBorder:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", 0, 0)
     sidebarBorder:SetWidth(1)
 
     local categories = {
-        { key = "General",    label = "General" },
-        { key = "UnitFrames", label = "UnitFrames" },
-        { key = "ActionBars", label = "ActionBars" },
-        { key = "Castbar",    label = "Castbar" },
-        { key = "Minimap",    label = "Minimap" },
+        { key = "General",     label = "General" },
+        { key = "UnitFrames",  label = "UnitFrames" },
+        { key = "GroupFrames", label = "Grupo / Raid" },
+        { key = "ActionBars",  label = "ActionBars" },
+        { key = "Castbar",     label = "Castbar" },
+        { key = "Cooldowns",   label = "Cooldowns" },
+        { key = "Nameplates",  label = "Nameplates" },
+        { key = "Minimap",     label = "Minimap" },
+        { key = "QoL",         label = "Calidad de Vida" },
     }
 
     for i, cat in ipairs(categories) do
         local btn = CreateFrame("Button", nil, sidebar)
-        btn:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, -14 - ((i - 1) * 36))
-        btn:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", -9, -14 - ((i - 1) * 36))
-        btn:SetHeight(30)
+        btn:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, -12 - ((i - 1) * 34))
+        btn:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", -9, -12 - ((i - 1) * 34))
+        btn:SetHeight(28)
         AkameUI:CreateBackdrop(btn, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0)
 
         local ind = AkameUI:CreateSolidTexture(btn, "OVERLAY",
@@ -575,7 +703,7 @@ local function CreateOptionsFrame()
         btn._indicator = ind
 
         local lbl = btn:CreateFontString(nil, "OVERLAY")
-        AkameUI:SetFont(lbl, 11.5, "", true)
+        AkameUI:SetFont(lbl, 11, "", true)
         lbl:SetPoint("LEFT", btn, "LEFT", 12, 0)
         lbl:SetText(cat.label)
         btn._label = lbl
@@ -585,7 +713,7 @@ local function CreateOptionsFrame()
         end)
         btn:SetScript("OnEnter", function(self)
             if activeTab ~= cat.key then
-                self:SetBackdropColor(1, 1, 1, 0.05)
+                self:SetBackdropColor(1, 1, 1, 0.06)
                 self._label:SetTextColor(0.95, 0.95, 0.97, 1)
             end
         end)
@@ -619,7 +747,7 @@ local function CreateOptionsFrame()
 end
 
 -------------------------------------------------------------------------------
--- Public toggle & Slash Commands (/akameui, /aui, /eui)
+-- Public toggle & Slash Commands (/akameui, /akameui move, /aui, /eui)
 -------------------------------------------------------------------------------
 function AkameUI:ToggleOptions()
     local f = CreateOptionsFrame()
@@ -637,7 +765,11 @@ function OPT:Init()
     SLASH_AKAMEUI3 = "/eui"
     SlashCmdList["AKAMEUI"] = function(msg)
         local cmd = string.lower(string.gsub(msg or "", "^%s*(.-)%s*$", "%1"))
-        if cmd == "reset" then
+        if cmd == "move" or cmd == "unlock" or cmd == "edit" then
+            if AkameUI.ToggleEditMode then
+                AkameUI:ToggleEditMode()
+            end
+        elseif cmd == "reset" then
             AkameUI:ResetDB()
             AkameUI:ApplyAll()
             AkameUI:Print("Configuracion restaurada. Usa /reload si notas elementos desalineados.")

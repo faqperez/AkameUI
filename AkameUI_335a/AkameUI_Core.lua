@@ -8,7 +8,7 @@ local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 
-AkameUI.Version = "2.0.0"
+AkameUI.Version = "2.5.0"
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
@@ -26,6 +26,7 @@ AkameUI.Media = {
     CAST_SPARK         = MEDIA_PATH .. "cast_spark.tga",
     LOGO_FULL          = MEDIA_PATH .. "akame_logo.tga",
     LOGO_ICON          = MEDIA_PATH .. "akame_icon.tga",
+    PANEL_BG           = MEDIA_PATH .. "eui_panel_bg.tga",
     SOLID              = "Interface\\Buttons\\WHITE8x8",
 }
 
@@ -34,9 +35,9 @@ AkameUI.Media = {
 -------------------------------------------------------------------------------
 AkameUI.Colors = {
     bg           = { 0.04, 0.04, 0.06, 0.96 },
-    panel        = { 0.08, 0.08, 0.11, 0.95 },
-    panelLight   = { 0.11, 0.11, 0.15, 0.95 },
-    sidebar      = { 0.055, 0.055, 0.08, 0.98 },
+    panel        = { 0.08, 0.08, 0.11, 0.88 },
+    panelLight   = { 0.11, 0.11, 0.15, 0.92 },
+    sidebar      = { 0.055, 0.055, 0.08, 0.88 },
     border       = { 0.16, 0.16, 0.20, 1.00 },
     borderDark   = { 0.02, 0.02, 0.03, 1.00 },
     accent       = { 0.863, 0.149, 0.149, 1.00 }, -- #DC2626 Akame Crimson
@@ -66,6 +67,12 @@ AkameUI.Defaults = {
         classColorHealth = true,
         showPercent = true,
     },
+    groupframes = {
+        enabled = true,
+        hideBlizzardArt = true,
+        classColorHealth = true,
+        showPercent = true,
+    },
     actionbars = {
         enabled = true,
         hideGryphons = true,
@@ -83,6 +90,17 @@ AkameUI.Defaults = {
         showIcon = true,
         showTime = true,
     },
+    cooldowns = {
+        enabled = true,
+        iconSize = 34,
+        maxIcons = 8,
+        spacing = 6,
+    },
+    nameplates = {
+        enabled = true,
+        width = 112,
+        height = 10,
+    },
     minimap = {
         enabled = true,
         squareMask = true,
@@ -92,6 +110,14 @@ AkameUI.Defaults = {
         showCoords = true,
         showAkameButton = true,
     },
+    qol = {
+        enabled = true,
+        autoSellGrey = true,
+        autoRepair = true,
+        useGuildRepair = false,
+        cleanChat = true,
+    },
+    positions = {},
 }
 
 -------------------------------------------------------------------------------
@@ -143,6 +169,19 @@ function AkameUI:FormatNumber(val)
         return string.format("%.2fk", val / 1000)
     end
     return tostring(math.floor(val + 0.5))
+end
+
+function AkameUI:FormatMoney(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    local g = math.floor(copper / 10000)
+    local s = math.floor((copper % 10000) / 100)
+    local c = copper % 100
+    if g > 0 then
+        return string.format("|cffffd700%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", g, s, c)
+    elseif s > 0 then
+        return string.format("|cffc7c7cf%ds|r |cffeda55f%dc|r", s, c)
+    end
+    return string.format("|cffeda55f%dc|r", c)
 end
 
 function AkameUI:GetStatusBarTexture()
@@ -335,36 +374,63 @@ function AkameUI:ApplyAll()
 end
 
 -------------------------------------------------------------------------------
--- Boot Event Frame
+-- Boot Event Frame (Initial Load Fix: VARIABLES_LOADED + PLAYER_ENTERING_WORLD)
 -------------------------------------------------------------------------------
 local bootFrame = CreateFrame("Frame")
 bootFrame:RegisterEvent("ADDON_LOADED")
+bootFrame:RegisterEvent("VARIABLES_LOADED")
 bootFrame:RegisterEvent("PLAYER_LOGIN")
+bootFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
-bootFrame:SetScript("OnEvent", function(self, event, arg1)
+local modulesInitialized = false
+local welcomePrinted = false
+
+local function EnsureDB()
+    if not AkameUI.db then
+        AkameUIDB = CopyDefaults(AkameUI.Defaults, AkameUIDB)
+        AkameUI.db = AkameUIDB
+    end
+end
+
+local function InitAllModules()
+    if modulesInitialized then return end
+    modulesInitialized = true
+    EnsureDB()
+    AkameUI:ApplyGeneralSettings()
+
+    for _, name in ipairs(AkameUI.ModuleOrder) do
+        local mod = AkameUI.Modules[name]
+        if mod and mod.Init then
+            local ok, err = pcall(mod.Init, mod)
+            if not ok then
+                AkameUI:Print("|cffff5555Error al iniciar " .. name .. ":|r " .. tostring(err))
+            end
+        end
+    end
+end
+
+bootFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         AkameUIDB = CopyDefaults(AkameUI.Defaults, AkameUIDB)
         AkameUI.db = AkameUIDB
-    elseif event == "PLAYER_LOGIN" then
-        if not AkameUI.db then
-            AkameUIDB = CopyDefaults(AkameUI.Defaults, AkameUIDB)
-            AkameUI.db = AkameUIDB
-        end
-
+    elseif event == "VARIABLES_LOADED" then
+        EnsureDB()
         AkameUI:ApplyGeneralSettings()
-
-        for _, name in ipairs(AkameUI.ModuleOrder) do
-            local mod = AkameUI.Modules[name]
-            if mod and mod.Init then
-                local ok, err = pcall(mod.Init, mod)
-                if not ok then
-                    AkameUI:Print("|cffff5555Error al iniciar " .. name .. ":|r " .. tostring(err))
-                end
+    elseif event == "PLAYER_LOGIN" then
+        InitAllModules()
+        if not welcomePrinted and AkameUI.db and AkameUI.db.general.welcomeMessage then
+            welcomePrinted = true
+            AkameUI:Print("v" .. AkameUI.Version .. " (" .. AkameUI.Build .. ") cargado. Escribe |cffdc2626/akameui|r, |cffdc2626/akameui move|r o |cffdc2626/eui|r.")
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        InitAllModules()
+        -- Apply 100% immediately on world entry so UI matches ReloadUI from second 0
+        AkameUI:ApplyAll()
+        -- Re-apply shortly after in case Blizzard's UIParent_ManageFramePositions runs post-load
+        AkameUI:Delay(0.25, function()
+            if not InCombatLockdown() then
+                AkameUI:ApplyAll()
             end
-        end
-
-        if AkameUI.db.general.welcomeMessage then
-            AkameUI:Print("v" .. AkameUI.Version .. " (" .. AkameUI.Build .. ") cargado. Escribe |cffdc2626/akameui|r, |cffdc2626/aui|r o |cffdc2626/eui|r para configurar.")
-        end
+        end)
     end
 end)

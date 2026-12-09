@@ -3,7 +3,7 @@
 -- Clean square EllesmereUI minimap for WoW 3.3.5a (Interface 30300).
 -- Square WHITE8x8 mask, 1px obsidian border with crimson top accent,
 -- mouse wheel zoom, zone label on top, clock + coordinates on bottom,
--- and official Akame emblem button (akame_icon.tga).
+-- and official 3.3.5a circular Akame emblem button (SetPortraitToTexture).
 -------------------------------------------------------------------------------
 
 local AkameUI = _G.AkameUI
@@ -38,7 +38,7 @@ local function UpdateZoneLabel()
 end
 
 -------------------------------------------------------------------------------
--- Build top zone bar, bottom clock/coords bar, and Akame emblem button
+-- Build top zone bar, bottom clock/coords bar, and circular Akame button
 -------------------------------------------------------------------------------
 local function BuildMinimapOverlays()
     if MM.container then return end
@@ -117,19 +117,37 @@ local function BuildMinimapOverlays()
         end
     end)
 
-    -- Official Akame Emblem Button (akame_icon.tga)
+    -- Official WoW 3.3.5a 100% ROUND Minimap Button (31x31 + MiniMap-TrackingBorder)
     local akameBtn = CreateFrame("Button", "AkameUI_MinimapButton", Minimap)
-    akameBtn:SetWidth(24)
-    akameBtn:SetHeight(24)
-    akameBtn:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", 4, 4)
-    akameBtn:SetFrameLevel(Minimap:GetFrameLevel() + 5)
-    AkameUI:CreateBackdrop(akameBtn, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+    akameBtn:SetWidth(31)
+    akameBtn:SetHeight(31)
+    akameBtn:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", -10, -10)
+    akameBtn:SetFrameStrata("MEDIUM")
+    akameBtn:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+    akameBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 
+    -- Circular dark backing
+    local bg = akameBtn:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    bg:SetWidth(24)
+    bg:SetHeight(24)
+    bg:SetPoint("CENTER", akameBtn, "CENTER", 0, 1)
+
+    -- Round portrait-masked Akame emblem icon
     local icon = akameBtn:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(AkameUI.Media.LOGO_ICON)
-    icon:SetPoint("TOPLEFT", akameBtn, "TOPLEFT", 2, -2)
-    icon:SetPoint("BOTTOMRIGHT", akameBtn, "BOTTOMRIGHT", -2, 2)
+    icon:SetWidth(20)
+    icon:SetHeight(20)
+    icon:SetPoint("CENTER", akameBtn, "CENTER", 0, 1)
+    SetPortraitToTexture(icon, "Interface\\AddOns\\AkameUI\\media\\akame_icon.tga")
     akameBtn._icon = icon
+
+    -- Official WoW 3.3.5a circular tracking ring border (54x54 at TOPLEFT 0, 0)
+    local border = akameBtn:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    border:SetWidth(54)
+    border:SetHeight(54)
+    border:SetPoint("TOPLEFT", akameBtn, "TOPLEFT", 0, 0)
+    akameBtn._border = border
 
     akameBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     akameBtn:SetScript("OnClick", function(_, button)
@@ -140,6 +158,8 @@ local function BuildMinimapOverlays()
         elseif button == "RightButton" then
             if IsShiftKeyDown() then
                 ReloadUI()
+            elseif AkameUI.ToggleEditMode then
+                AkameUI:ToggleEditMode()
             elseif MiniMapTrackingButton and MiniMapTrackingButton:GetScript("OnClick") then
                 MiniMapTrackingButton:Click()
             end
@@ -147,15 +167,14 @@ local function BuildMinimapOverlays()
     end)
 
     akameBtn:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("|cffdc2626Akame|r|cffffffffUI|r v" .. AkameUI.Version, 1, 1, 1)
         GameTooltip:AddLine("Click izquierdo: Abrir configuracion (/akameui)", 0.85, 0.85, 0.88)
+        GameTooltip:AddLine("Click derecho: Modo Edicion (/akameui move)", 0.85, 0.85, 0.88)
         GameTooltip:AddLine("Shift + Click derecho: Recargar UI", 0.65, 0.67, 0.72)
         GameTooltip:Show()
     end)
-    akameBtn:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
+    akameBtn:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
 
@@ -207,8 +226,9 @@ function MM:Apply()
         Minimap._akameFrame = borderFrame
     end
 
-    -- Reposition MinimapCluster cleanly
-    if MinimapCluster and not InCombatLockdown() then
+    -- Reposition MinimapCluster cleanly (only if user has no EditMode custom pos)
+    local savedPos = AkameUI.db.positions and AkameUI.db.positions["Minimap"]
+    if MinimapCluster and not InCombatLockdown() and not savedPos then
         MinimapCluster:ClearAllPoints()
         MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -14, -26)
     end

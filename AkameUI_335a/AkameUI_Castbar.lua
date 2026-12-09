@@ -58,8 +58,13 @@ local function StyleCastbar(bar, isPlayer)
         bar:SetWidth(w)
         bar:SetHeight(h)
         bar:SetScale(scale)
+        local savedPos = AkameUI.db.positions and AkameUI.db.positions["Castbar"]
         bar:ClearAllPoints()
-        bar:SetPoint("CENTER", UIParent, "CENTER", 0, posY)
+        if savedPos and savedPos.point then
+            bar:SetPoint(savedPos.point, UIParent, savedPos.point, savedPos.x or 0, savedPos.y or 0)
+        else
+            bar:SetPoint("CENTER", UIParent, "CENTER", 0, posY)
+        end
 
         if spark then
             spark:SetHeight(h * 1.9)
@@ -183,8 +188,13 @@ function CB:Init()
             CastingBarFrame:HookScript("OnShow", function(self)
                 if AkameUI.db and AkameUI.db.castbar.enabled then
                     local db = AkameUI.db.castbar
+                    local savedPos = AkameUI.db.positions and AkameUI.db.positions["Castbar"]
                     self:ClearAllPoints()
-                    self:SetPoint("CENTER", UIParent, "CENTER", 0, db.posY or -175)
+                    if savedPos and savedPos.point then
+                        self:SetPoint(savedPos.point, UIParent, savedPos.point, savedPos.x or 0, savedPos.y or 0)
+                    else
+                        self:SetPoint("CENTER", UIParent, "CENTER", 0, db.posY or -175)
+                    end
                 end
             end)
         end
