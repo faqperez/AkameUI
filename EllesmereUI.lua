@@ -25,16 +25,13 @@ end
 -------------------------------------------------------------------------------
 --  Visual Settings  (edit these to adjust the look -- values only, no tables)
 -------------------------------------------------------------------------------
--- Accent color -- canonical default: #0CD29D teal. The Forever client opens
--- on #DCA77F (soft bronze) instead; a chosen accent always wins over this.
-local DEFAULT_ACCENT_R, DEFAULT_ACCENT_G, DEFAULT_ACCENT_B = 12/255, 210/255, 157/255
-if EUI_CLIENT_FOREVER == true then
-    DEFAULT_ACCENT_R, DEFAULT_ACCENT_G, DEFAULT_ACCENT_B = 220/255, 167/255, 127/255
-end
+-- Accent color -- AkameUI canonical default: #DC2626 Akame Crimson.
+local DEFAULT_ACCENT_R, DEFAULT_ACCENT_G, DEFAULT_ACCENT_B = 220/255, 38/255, 38/255
 
 -- Theme presets: { accentR, accentG, accentB, bgFile }
 -- bgFile is relative to MEDIA_PATH (resolved later after MEDIA_PATH is defined)
 local THEME_PRESETS = {
+    ["AkameUI"]        = { r = 220/255, g = 38/255,  b = 38/255  },  -- #DC2626 Akame Crimson
     ["EllesmereUI"]    = { r = 12/255,  g = 210/255, b = 157/255 },  -- #0CD29D
     ["EllesmereUI Original"] = { r = 12/255, g = 210/255, b = 157/255 },  -- #0CD29D
     ["EllesmereUI Forever"] = { r = 220/255, g = 167/255, b = 127/255 },  -- #DCA77F soft bronze
@@ -47,12 +44,12 @@ local THEME_PRESETS = {
     ["Class Colored"]  = nil,  -- resolved at runtime from player class
     ["Custom Color"]   = nil,  -- user-chosen via color picker
 }
-local THEME_ORDER = { "EllesmereUI", "EllesmereUI Original", "EllesmereUI Forever", "Horde", "Alliance", "Faction (Auto)", "Midnight", "Dark", "Pixels", "Class Colored", "Custom Color" }
--- The theme in force when none was chosen: the Forever client opens on its own
--- backdrop, every other client on the house one. A chosen theme always wins.
-EllesmereUI.DEFAULT_THEME = (EUI_CLIENT_FOREVER == true) and "EllesmereUI Forever" or "EllesmereUI"
+local THEME_ORDER = { "AkameUI", "EllesmereUI", "EllesmereUI Original", "EllesmereUI Forever", "Horde", "Alliance", "Faction (Auto)", "Midnight", "Dark", "Pixels", "Class Colored", "Custom Color" }
+-- The theme in force when none was chosen: AkameUI crimson/obsidian default.
+EllesmereUI.DEFAULT_THEME = "AkameUI"
 -- Background file paths per theme (relative to MEDIA_PATH, in backgrounds/ subfolder)
 local THEME_BG_FILES = {
+    ["AkameUI"]       = "backgrounds\\eui-bg-dark-compressed.png",
     ["EllesmereUI"]   = "backgrounds\\eui-bg-new.png",
     ["EllesmereUI Original"] = "backgrounds\\eui-bg-old.png",
     ["EllesmereUI Forever"] = "backgrounds\\eui-bg-forever-compressed.png",

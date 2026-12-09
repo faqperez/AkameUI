@@ -1,24 +1,17 @@
-# EllesmereUI
+# AkameUI — Interfaz Oficial de Akame Studio
 
-**Your entire interface in one addon.**
+Fork oficial de **EllesmereUI** rebrandeado para **Akame Studio** con paleta **Carmesí (`#DC2626`) + Obsidiana (`#0A0A0E`)**, logotipo oficial de Akame y soporte tanto para **WoW 3.3.5a (Akame WoW)** como para **Retail**.
 
-EllesmereUI is a fully modular World of Warcraft UI suite built for players who want complete control without sacrificing performance or simplicity.
+## Qué incluye este repositorio
+- **Suite completa rebrandeada (Retail / 12.x):** Tema por defecto **`AkameUI`** (`#DC2626` Carmesí sobre fondo oscuro Obsidiana), todos los íconos y logos reemplazados con el logo oficial de Akame, y los 25 `.toc` renombrados a `AkameUI`.
+- **Edición WoW 3.3.5a (`AkameUI_335a/`):** Adaptación ligera y nativa (`Interface: 30300`) lista para **Akame WoW 3.3.5a** con:
+  - Panel de configuración `/akameui` (o `/aui`, `/eui`) con el logo oficial de Akame.
+  - Botón rápido en el minimapa con el emblema Akame.
+  - Marcos oscuros Obsidiana, barras de vida por color de clase, barra de casteo centrada carmesí, grifos ocultos y minimapa limpio con zoom por rueda del ratón.
 
-**20 modules · One profile · 100% free**
+## Instalación en Akame WoW (3.3.5a)
+1. **Automática (recomendada):** Abrí el **Akame Launcher**, hacé clic en **Addons** e instalá **AkameUI** en 1 clic.
+2. **Manual:** Copiá el contenido de `AkameUI_335a/` dentro de `Interface/AddOns/AkameUI/` en tu cliente 3.3.5a.
 
-[Official Website](https://ellesmereui.com) | [Download](https://ellesmereui.com/download) | [Community Presets](https://ellesmereui.com/presets) | [Video Guides](https://ellesmereui.com/guides) | [Patch Notes](https://ellesmereui.com/patch-notes)
-
-## Bug Reports & Feature Requests
-
-GitHub Issues has been retired in favor of our dedicated community hubs.
-
-- **[Bug Tracker](https://ellesmereui.com/bugs)** — Report bugs and follow their progress through development and release.
-- **[Feature Hub](https://ellesmereui.com/features)** — Submit, browse, and vote on feature requests.
-
-## Contributing
-
-Community contributions are welcome! If you're interested in contributing to EllesmereUI, please read the guides below before getting started.
-
-- [Contributor Guide](https://ellesmereui.com/spotlight-contributing)
-- [Code & Contribution Guidelines](.github/CONTRIBUTING.md)
-- [Translation Guidelines](CONTRIBUTING_TRANSLATIONS.md)
+---
+*Servidor oficial:* `set realmlist wow.akamestudio.com` · [akamestudio.com/wow](https://akamestudio.com/wow)

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## AllowLoadGameType: camelot
-## Title: |cff0cd29fEllesmereUI|r Forever Essentials
+## Title: |cffdc2626AkameUI|r Forever Essentials
 ## Category: |cff0cd29fEllesmere|rUI
 ## Group: EllesmereUI
 ## Notes: Essential tools for WoW Forever.

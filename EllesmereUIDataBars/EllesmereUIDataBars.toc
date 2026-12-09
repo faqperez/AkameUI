@@ -1,5 +1,5 @@
 ## Interface: 120000, 120001, 120005, 120007, 120100, 120105, 120107, 120200, 16001
-## Title: |cff0cd29fEllesmereUI|r DataBars
+## Title: |cffdc2626AkameUI|r DataBars
 ## Category: |cff0cd29fEllesmere|rUI
 ## Group: EllesmereUI
 ## Notes: Information bar for EllesmereUI - clock, gold, reputation and more

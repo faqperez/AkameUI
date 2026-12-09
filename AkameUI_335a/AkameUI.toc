@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: |cffdc2626Akame|r|cffffffffUI|r
+## Notes: Interfaz oscura minimalista de Akame Studio para WoW 3.3.5a (inspirada en EllesmereUI). Usa /akameui para configurar.
+## Author: Akame Studio (github.com/faqperez/AkameUI)
+## Version: 1.0.0
+## SavedVariables: AkameUIDB
+
+AkameUI.lua
