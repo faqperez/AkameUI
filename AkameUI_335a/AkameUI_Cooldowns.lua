@@ -1,236 +1,338 @@
 -------------------------------------------------------------------------------
--- AkameUI_Cooldowns.lua
--- Integrated Cooldown Manager (CDM / WeakAuras-style) for WoW 3.3.5a (30300).
--- Displays up to 8 large icons (34x34) above the Castbar, scanning the player's
--- spellbook every 0.2s for active cooldowns (> 1.5s and < 300s).
+-- AkameUI_Cooldowns.lua (v3.0.0 - Ellesmere Cooldown Manager & Kick Tracker)
+-- Barra central dinamica de Cooldowns + Trinkets + Ventana de seguimiento de
+-- Cortes de Cast (Interrupts/Kicks) propios y del grupo en tiempo real.
 -------------------------------------------------------------------------------
 
 local AkameUI = _G.AkameUI
 if not AkameUI then return end
 
 local CD = {}
-local barFrame = nil
-local iconSlots = {}
-local previewMode = false
-local MAX_SLOTS = 8
+local cdBar, kickFrame
+local cdIcons = {}
+local kickRows = {}
+local activeKicks = {}
+local isPreview = false
 
--------------------------------------------------------------------------------
--- Format remaining cooldown time cleanly
--------------------------------------------------------------------------------
-local function FormatRemaining(rem)
-    if rem >= 60 then
-        return string.format("%dm", math.ceil(rem / 60))
-    elseif rem >= 5 then
-        return string.format("%d", math.ceil(rem))
-    else
-        return string.format("%.1f", rem)
-    end
-end
+-- Hechizos de Corte (Interrupts) de WotLK 3.3.5a y su CD base en segundos
+local INTERRUPT_SPELLS = {
+    [1766]  = { cd = 10, icon = "Interface\\Icons\\Ability_Kick",               name = "Patada" },
+    [6552]  = { cd = 10, icon = "Interface\\Icons\\INV_Gauntlets_04",           name = "Zurrar" },
+    [72]    = { cd = 12, icon = "Interface\\Icons\\Ability_Warrior_ShieldBash", name = "Azote escudo" },
+    [47528] = { cd = 10, icon = "Interface\\Icons\\Spell_DeathKnight_MindFreeze", name = "Helada mental" },
+    [2139]  = { cd = 24, icon = "Interface\\Icons\\Spell_Frost_IceShock",       name = "Contrahechizo" },
+    [57994] = { cd =  6, icon = "Interface\\Icons\\Spell_Nature_Cyclone",       name = "Corte viento" },
+    [853]   = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",     name = "Martillo just." },
+    [34490] = { cd = 20, icon = "Interface\\Icons\\Ability_TheBlackArrow",      name = "Disparo silen." },
+    [16979] = { cd = 15, icon = "Interface\\Icons\\Ability_Hunter_Pet_Bear",    name = "Carga feral" },
+    [19647] = { cd = 24, icon = "Interface\\Icons\\Spell_Shadow_MindRot",       name = "Bloqueo hech." },
+    [15487] = { cd = 45, icon = "Interface\\Icons\\Spell_Shadow_ImpPhaseShift", name = "Silencio" },
+}
 
--------------------------------------------------------------------------------
--- Create the Cooldown Bar container and up to 8 icon slots
--------------------------------------------------------------------------------
-local function CreateCooldownBar()
-    if barFrame then return barFrame end
+local CLASS_DEFAULT_KICK = {
+    ROGUE       = 1766,
+    WARRIOR     = 6552,
+    DEATHKNIGHT = 47528,
+    MAGE        = 2139,
+    SHAMAN      = 57994,
+    PALADIN     = 853,
+    HUNTER      = 34490,
+    DRUID       = 16979,
+    WARLOCK     = 19647,
+    PRIEST      = 15487,
+}
 
-    local f = CreateFrame("Frame", "AkameUI_CooldownBar", UIParent)
-    f:SetWidth(320)
-    f:SetHeight(38)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, -125)
-    f:SetFrameStrata("MEDIUM")
+local function CreateCDIcon(parent, size)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(size, size)
+    AkameUI:CreateBackdrop(f, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
 
-    for i = 1, MAX_SLOTS do
-        local slot = CreateFrame("Frame", "AkameUI_CooldownIcon" .. i, f)
-        slot:SetWidth(34)
-        slot:SetHeight(34)
-        AkameUI:CreateBackdrop(slot, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+    local tex = f:CreateTexture(nil, "ARTWORK")
+    tex:SetPoint("TOPLEFT", 1, -1)
+    tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    AkameUI:SkinIcon(tex)
+    f.icon = tex
 
-        local tex = slot:CreateTexture(nil, "ARTWORK")
-        tex:SetPoint("TOPLEFT", slot, "TOPLEFT", 1, -1)
-        tex:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
-        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        slot._icon = tex
+    local spiral = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+    spiral:SetAllPoints(tex)
+    f.spiral = spiral
 
-        -- Subtle dark veil so the big countdown text is always crisp
-        local shade = AkameUI:CreateSolidTexture(slot, "OVERLAY", 0.02, 0.02, 0.04, 0.48)
-        shade:SetPoint("TOPLEFT", slot, "TOPLEFT", 1, -1)
-        shade:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
-        slot._shade = shade
+    local tfs = f:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(tfs, 11, "OUTLINE", true)
+    tfs:SetPoint("CENTER", 0, 0)
+    f.timeFS = tfs
 
-        local textLayer = CreateFrame("Frame", nil, slot)
-        textLayer:SetAllPoints(slot)
-        textLayer:SetFrameLevel(slot:GetFrameLevel() + 3)
-
-        local cdText = textLayer:CreateFontString(nil, "OVERLAY")
-        AkameUI:SetFont(cdText, 15, "OUTLINE", true)
-        cdText:SetPoint("CENTER", textLayer, "CENTER", 0, 0)
-        cdText:SetTextColor(1, 1, 1, 1)
-        slot._text = cdText
-
-        slot:Hide()
-        iconSlots[i] = slot
-    end
-
-    barFrame = f
-    CD.frame = f
+    f:Hide()
     return f
 end
 
--------------------------------------------------------------------------------
--- Layout active cooldowns centered inside AkameUI_CooldownBar
--------------------------------------------------------------------------------
-local function RenderCooldowns(list)
-    if not barFrame then return end
-    local db = AkameUI.db and AkameUI.db.cooldowns
-    local size = (db and db.iconSize) or 34
-    local spacing = (db and db.spacing) or 6
-    local maxIcons = (db and db.maxIcons) or MAX_SLOTS
-    if maxIcons > MAX_SLOTS then maxIcons = MAX_SLOTS end
+local function UpdateCooldownBar()
+    if not cdBar then return end
+    local db = AkameUI.db.cooldowns
+    if not db.enabled then cdBar:Hide(); return end
+    cdBar:Show()
 
-    local count = #list
-    if count > maxIcons then count = maxIcons end
+    local size = db.iconSize or 34
+    local maxIcons = db.maxIcons or 8
+    local gap = 4
+    local list = {}
 
-    local totalW = (count > 0) and ((count * size) + ((count - 1) * spacing)) or (size * 4)
-    if not InCombatLockdown() then
-        barFrame:SetWidth(math.max(totalW, 180))
-        barFrame:SetHeight(size + 4)
-    end
-
-    local startX = -((totalW - size) / 2)
-
-    for i = 1, MAX_SLOTS do
-        local slot = iconSlots[i]
-        if i <= count then
-            local entry = list[i]
-            slot:SetWidth(size)
-            slot:SetHeight(size)
-            slot:ClearAllPoints()
-            slot:SetPoint("CENTER", barFrame, "CENTER", startX + ((i - 1) * (size + spacing)), 0)
-
-            slot._icon:SetTexture(entry.texture)
-            slot._text:SetText(FormatRemaining(entry.remaining))
-
-            if entry.remaining <= 3 then
-                slot._text:SetTextColor(0.95, 0.25, 0.25, 1)
-                slot:SetBackdropBorderColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
-            elseif entry.remaining <= 8 then
-                slot._text:SetTextColor(0.96, 0.80, 0.20, 1)
-                slot:SetBackdropBorderColor(AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
-            else
-                slot._text:SetTextColor(1, 1, 1, 1)
-                slot:SetBackdropBorderColor(AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
-            end
-
-            slot:Show()
-        else
-            slot:Hide()
-        end
-    end
-end
-
--------------------------------------------------------------------------------
--- Scan player's WotLK 3.3.5a spellbook for active cooldowns (> 1.5s & < 300s)
--------------------------------------------------------------------------------
-local function ScanSpellbookCooldowns()
-    if previewMode then
-        RenderCooldowns({
-            { texture = "Interface\\Icons\\Spell_Holy_PowerInfusion", remaining = 2.4 },
-            { texture = "Interface\\Icons\\Ability_Warrior_ShieldWall", remaining = 12.0 },
-            { texture = "Interface\\Icons\\Spell_Fire_FlameBolt", remaining = 28.0 },
-            { texture = "Interface\\Icons\\Spell_Nature_BloodLust", remaining = 145.0 },
-        })
-        return
-    end
-
-    local db = AkameUI.db and AkameUI.db.cooldowns
-    if not db or not db.enabled then
-        RenderCooldowns({})
-        return
-    end
-
-    local now = GetTime()
-    local active = {}
-    local seen = {}
-    local numTabs = GetNumSpellTabs() or 0
-
-    for tab = 1, numTabs do
-        local _, _, offset, numSpells = GetSpellTabInfo(tab)
-        if offset and numSpells then
-            for i = 1, numSpells do
-                local slot = offset + i
-                local spellName = GetSpellName(slot, BOOKTYPE_SPELL)
-                if spellName and not seen[spellName] then
-                    local start, duration, enabled = GetSpellCooldown(slot, BOOKTYPE_SPELL)
-                    if enabled == 1 and start and start > 0 and duration and duration > 1.5 and duration < 300 then
-                        local rem = (start + duration) - now
-                        if rem > 0.1 then
-                            local tex = GetSpellTexture(slot, BOOKTYPE_SPELL)
-                            if tex then
-                                seen[spellName] = true
-                                table.insert(active, {
-                                    name = spellName,
-                                    texture = tex,
-                                    remaining = rem,
-                                })
-                            end
+    if isPreview then
+        list = {
+            { icon = "Interface\\Icons\\Spell_Holy_AvengersShield", rem = 4.2, dur = 15, start = GetTime() - 10.8 },
+            { icon = "Interface\\Icons\\Spell_Holy_DivineShield",   rem = 142, dur = 300, start = GetTime() - 158 },
+            { icon = "Interface\\Icons\\Spell_Holy_SealOfMight",    rem = 18,  dur = 60, start = GetTime() - 42 },
+        }
+    else
+        local now = GetTime()
+        local seen = {}
+        local tabs = GetNumSpellTabs() or 0
+        for tab = 1, tabs do
+            local _, _, offset, numSpells = GetSpellTabInfo(tab)
+            for s = offset + 1, offset + numSpells do
+                local sName = GetSpellName(s, BOOKTYPE_SPELL)
+                if sName and not seen[sName] then
+                    seen[sName] = true
+                    local start, dur, en = GetSpellCooldown(s, BOOKTYPE_SPELL)
+                    if en == 1 and start and start > 0 and dur and dur > 2.0 and dur <= 900 then
+                        local rem = (start + dur) - now
+                        if rem > 0.2 then
+                            table.insert(list, {
+                                icon = GetSpellTexture(s, BOOKTYPE_SPELL),
+                                rem = rem,
+                                dur = dur,
+                                start = start,
+                            })
                         end
                     end
                 end
             end
         end
-    end
 
-    table.sort(active, function(a, b)
-        return a.remaining < b.remaining
-    end)
-
-    RenderCooldowns(active)
-end
-
--------------------------------------------------------------------------------
--- EditMode Preview Toggle
--------------------------------------------------------------------------------
-function CD:SetPreviewMode(state)
-    previewMode = state and true or false
-    ScanSpellbookCooldowns()
-end
-
--------------------------------------------------------------------------------
--- Module Apply & Init
--------------------------------------------------------------------------------
-function CD:Apply()
-    local f = CreateCooldownBar()
-    if not AkameUI.db or not AkameUI.db.cooldowns then return end
-
-    if AkameUI.db.cooldowns.enabled then
-        f:Show()
-        local savedPos = AkameUI.db.positions and AkameUI.db.positions["Cooldowns"]
-        if not InCombatLockdown() then
-            f:ClearAllPoints()
-            if savedPos and savedPos.point then
-                f:SetPoint(savedPos.point, UIParent, savedPos.point, savedPos.x or 0, savedPos.y or 0)
-            else
-                local castY = (AkameUI.db.castbar and AkameUI.db.castbar.posY) or -175
-                f:SetPoint("CENTER", UIParent, "CENTER", 0, castY + 50)
+        if db.showTrinkets then
+            for _, slot in ipairs({ 13, 14 }) do
+                local start, dur, en = GetInventoryItemCooldown("player", slot)
+                if en == 1 and start and start > 0 and dur and dur > 2.0 then
+                    local rem = (start + dur) - now
+                    if rem > 0.2 then
+                        table.insert(list, {
+                            icon = GetInventoryItemTexture("player", slot),
+                            rem = rem,
+                            dur = dur,
+                            start = start,
+                        })
+                    end
+                end
             end
         end
-        ScanSpellbookCooldowns()
-    else
-        f:Hide()
+        table.sort(list, function(a, b) return a.rem < b.rem end)
     end
+
+    local count = math.min(maxIcons, #list)
+    local totalW = count > 0 and (count * size + (count - 1) * gap) or (size * 3 + gap * 2)
+    cdBar:SetSize(totalW, size)
+
+    local startX = -totalW / 2 + size / 2
+    for i = 1, count do
+        local item = list[i]
+        local ic = cdIcons[i] or CreateCDIcon(cdBar, size)
+        cdIcons[i] = ic
+        ic:SetSize(size, size)
+        ic:ClearAllPoints()
+        ic:SetPoint("CENTER", cdBar, "CENTER", startX + (i - 1) * (size + gap), 0)
+        ic.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        CooldownFrame_SetTimer(ic.spiral, item.start, item.dur, 1)
+        ic.timeFS:SetText(AkameUI:FormatTime(item.rem))
+        if db.procGlow and item.rem <= 3.0 then
+            ic:SetBackdropBorderColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
+        else
+            ic:SetBackdropBorderColor(AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], 1)
+        end
+        ic:Show()
+    end
+    for i = count + 1, #cdIcons do cdIcons[i]:Hide() end
+end
+
+local function EnsureKickRow(idx, w)
+    local r = kickRows[idx]
+    if not r then
+        r = CreateFrame("Frame", nil, kickFrame)
+        r:SetHeight(18)
+        local ic = r:CreateTexture(nil, "ARTWORK")
+        ic:SetSize(16, 16)
+        ic:SetPoint("LEFT", 2, 0)
+        AkameUI:SkinIcon(ic)
+        r.icon = ic
+
+        local bar = CreateFrame("StatusBar", nil, r)
+        bar:SetPoint("TOPLEFT", ic, "TOPRIGHT", 3, -1)
+        bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -2, 1)
+        bar:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+        local bg = AkameUI:CreateSolidTexture(bar, "BACKGROUND", 0.05, 0.05, 0.08, 0.92)
+        bg:SetAllPoints(bar)
+        r.bar = bar
+
+        local nfs = bar:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(nfs, 9.5, "OUTLINE", true)
+        nfs:SetPoint("LEFT", 4, 0)
+        r.nameFS = nfs
+
+        local tfs = bar:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(tfs, 9.5, "OUTLINE", false)
+        tfs:SetPoint("RIGHT", -4, 0)
+        r.timeFS = tfs
+
+        kickRows[idx] = r
+    end
+    r:SetWidth(w - 8)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", kickFrame, "TOPLEFT", 4, -22 - (idx - 1) * 20)
+    r.bar:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+    return r
+end
+
+local function UpdateKickTracker()
+    if not kickFrame then return end
+    local db = AkameUI.db.cooldowns
+    if not db.enabled or not db.kickTrackerEnabled then
+        kickFrame:Hide()
+        return
+    end
+
+    local entries = {}
+    local now = GetTime()
+
+    if isPreview then
+        entries = {
+            { player = UnitName("player") or "Vermupala", class = select(2, UnitClass("player")) or "PALADIN", spellId = 853, exp = 0, cd = 60 },
+            { player = "Shadowrogue", class = "ROGUE", spellId = 1766, exp = now + 5.4, cd = 10 },
+            { player = "Arthasdk", class = "DEATHKNIGHT", spellId = 47528, exp = 0, cd = 10 },
+        }
+    else
+        local units = { "player" }
+        for i = 1, GetNumPartyMembers() do table.insert(units, "party" .. i) end
+        for _, u in ipairs(units) do
+            if UnitExists(u) then
+                local uname = UnitName(u)
+                local _, cls = UnitClass(u)
+                local rec = uname and activeKicks[uname]
+                local spId = (rec and rec.spellId) or (cls and CLASS_DEFAULT_KICK[cls])
+                if spId and INTERRUPT_SPELLS[spId] then
+                    table.insert(entries, {
+                        player = uname,
+                        class = cls,
+                        spellId = spId,
+                        exp = rec and rec.exp or 0,
+                        cd = INTERRUPT_SPELLS[spId].cd,
+                    })
+                end
+            end
+        end
+    end
+
+    if #entries == 0 then
+        kickFrame:Hide()
+        return
+    end
+
+    local w = db.kickWidth or 175
+    kickFrame:SetSize(w, 26 + #entries * 20)
+    kickFrame:Show()
+
+    for i, e in ipairs(entries) do
+        local r = EnsureKickRow(i, w)
+        local meta = INTERRUPT_SPELLS[e.spellId]
+        r.icon:SetTexture(meta.icon)
+        local c = e.class and RAID_CLASS_COLORS[e.class] or { r = 0.2, g = 0.75, b = 0.4 }
+        local rem = e.exp > now and (e.exp - now) or 0
+        if rem > 0 then
+            r.bar:SetMinMaxValues(0, e.cd)
+            r.bar:SetValue(e.cd - rem)
+            r.bar:SetStatusBarColor(c.r * 0.55, c.g * 0.55, c.b * 0.55)
+            r.timeFS:SetText(string.format("%.1fs", rem))
+        else
+            r.bar:SetMinMaxValues(0, 1)
+            r.bar:SetValue(1)
+            r.bar:SetStatusBarColor(c.r, c.g, c.b)
+            r.timeFS:SetText("|cff22c55eLISTO|r")
+        end
+        r.nameFS:SetText(e.player)
+        r:Show()
+    end
+    for i = #entries + 1, #kickRows do kickRows[i]:Hide() end
+end
+
+function CD:Apply()
+    UpdateCooldownBar()
+    UpdateKickTracker()
 end
 
 function CD:Init()
-    local f = CreateCooldownBar()
-    self:Apply()
+    cdBar = CreateFrame("Frame", "AkameUI_CooldownBar", UIParent)
+    cdBar:SetSize(160, 34)
 
-    local elapsedAcc = 0
-    f:SetScript("OnUpdate", function(_, elapsed)
-        elapsedAcc = elapsedAcc + elapsed
-        if elapsedAcc < 0.2 then return end
-        elapsedAcc = 0
-        ScanSpellbookCooldowns()
+    kickFrame = CreateFrame("Frame", "AkameUI_KickTracker", UIParent)
+    kickFrame:SetSize(175, 86)
+    AkameUI:CreateBackdrop(kickFrame, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+    local hdr = AkameUI:CreateSolidTexture(kickFrame, "ARTWORK", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.85)
+    hdr:SetPoint("TOPLEFT", 1, -1)
+    hdr:SetPoint("TOPRIGHT", -1, -1)
+    hdr:SetHeight(1)
+    local title = kickFrame:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(title, 9.5, "OUTLINE", true)
+    title:SetPoint("TOPLEFT", 6, -5)
+    title:SetText("CORTES (INTERRUPTS)")
+
+    AkameUI:RegisterMover({
+        key = "Cooldowns",
+        label = "Gestor Cooldowns",
+        frame = cdBar,
+        width = 220,
+        height = 36,
+        defaultPoint = "CENTER",
+        defaultX = 0,
+        defaultY = -125,
+        tab = "cooldowns",
+        onPreview = function(on)
+            isPreview = on and true or false
+            CD:Apply()
+        end,
+    })
+
+    AkameUI:RegisterMover({
+        key = "KickTracker",
+        label = "Monitor de Cortes",
+        frame = kickFrame,
+        width = 175,
+        height = 86,
+        defaultPoint = "LEFT",
+        defaultX = 24,
+        defaultY = 40,
+        tab = "cooldowns",
+    })
+
+    local acc = 0
+    local ev = CreateFrame("Frame")
+    ev:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        if acc >= 0.15 then
+            acc = 0
+            UpdateCooldownBar()
+            UpdateKickTracker()
+        end
     end)
+
+    ev:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    ev:SetScript("OnEvent", function(_, _, _, subEvent, _, srcName, _, _, _, _, spellId)
+        if subEvent == "SPELL_CAST_SUCCESS" and srcName and spellId and INTERRUPT_SPELLS[spellId] then
+            activeKicks[srcName] = {
+                spellId = spellId,
+                exp = GetTime() + INTERRUPT_SPELLS[spellId].cd,
+            }
+        end
+    end)
+
+    self:Apply()
 end
 
 AkameUI:RegisterModule("Cooldowns", CD)

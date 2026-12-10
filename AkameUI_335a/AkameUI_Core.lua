@@ -1,134 +1,408 @@
 -------------------------------------------------------------------------------
--- AkameUI_Core.lua
--- Core namespace, theme palette, real fork media registry, SavedVariables
--- and WoW 3.3.5a (Interface 30300) compatibility helpers.
+-- AkameUI_Core.lua (v3.0.0 - Full EllesmereUI Suite for WoW 3.3.5a)
+-- Core engine, CombatQueue, Media, Themes, SavedVariables schema, Mover API,
+-- ColorPicker bridge, Profile Import/Export, Layout Presets & Update Alert.
 -------------------------------------------------------------------------------
 
 local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
+_G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "2.5.1"
+AkameUI.Version = "3.0.0"
+AkameUI.VersionNum = 30000
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
+AkameUI.MoverSpecs = {}
+AkameUI.MoverOrder = {}
+AkameUI.ClickTargets = {}
 
 -------------------------------------------------------------------------------
--- Real media assets copied from the AkameUI (EllesmereUI) fork
+-- 1. Media Assets reales del fork de EllesmereUI (TGA power-of-2 + TTF)
 -------------------------------------------------------------------------------
 local MEDIA_PATH = "Interface\\AddOns\\AkameUI\\media\\"
 
 AkameUI.Media = {
-    FONT_REGULAR       = MEDIA_PATH .. "fonts\\EUI_Highway.ttf",
-    FONT_BOLD          = MEDIA_PATH .. "fonts\\EUI_Grotesk_Bold.ttf",
-    STATUSBAR_FLAT     = MEDIA_PATH .. "statusbar_flat.tga",
-    STATUSBAR_GRADIENT = MEDIA_PATH .. "statusbar_gradient.tga",
-    CAST_SPARK         = MEDIA_PATH .. "cast_spark.tga",
-    LOGO_FULL          = MEDIA_PATH .. "akame_logo.tga",
-    LOGO_ICON          = MEDIA_PATH .. "akame_icon.tga",
-    PANEL_BG           = MEDIA_PATH .. "eui_panel_bg.tga",
-    SOLID              = "Interface\\Buttons\\WHITE8x8",
+    FONT_REGULAR        = MEDIA_PATH .. "fonts\\EUI_Highway.ttf",
+    FONT_BOLD           = MEDIA_PATH .. "fonts\\EUI_Grotesk_Bold.ttf",
+    STATUSBAR_FLAT      = MEDIA_PATH .. "statusbar_flat.tga",
+    STATUSBAR_GRADIENT  = MEDIA_PATH .. "statusbar_gradient.tga",
+    CAST_SPARK          = MEDIA_PATH .. "cast_spark.tga",
+    CAST_SHIELD         = MEDIA_PATH .. "cast_shield.tga",
+    LOGO_FULL           = MEDIA_PATH .. "akame_logo.tga",
+    LOGO_ICON           = MEDIA_PATH .. "akame_icon.tga",
+    PANEL_BG            = MEDIA_PATH .. "eui_panel_bg.tga",
+    CURSOR_RING         = MEDIA_PATH .. "ring_normal.tga",
+    CURSOR_RING_THICK   = MEDIA_PATH .. "ring_thick.tga",
+    ROLE_TANK           = MEDIA_PATH .. "role_tank.tga",
+    ROLE_HEALER         = MEDIA_PATH .. "role_healer.tga",
+    ROLE_DPS            = MEDIA_PATH .. "role_dps.tga",
+    MINIMAP_SQUARE_MASK = MEDIA_PATH .. "minimap_square_mask.tga",
+    GLOW_DASH_H         = MEDIA_PATH .. "glow_dash_h.tga",
+    SOLID               = "Interface\\Buttons\\WHITE8x8",
 }
 
 -------------------------------------------------------------------------------
--- EllesmereUI + Akame Studio Palette (Obsidian & Akame Crimson)
+-- 2. Paletas y Temas EllesmereUI + Akame Studio
 -------------------------------------------------------------------------------
+AkameUI.Themes = {
+    crimson = {
+        label       = "Akame Carmesi",
+        accent      = { 0.863, 0.149, 0.149, 1.00 }, -- #DC2626
+        accentHover = { 0.945, 0.275, 0.275, 1.00 },
+        accentDim   = { 0.863, 0.149, 0.149, 0.22 },
+        hex         = "dc2626",
+    },
+    emerald = {
+        label       = "Ellesmere Esmeralda",
+        accent      = { 0.063, 0.725, 0.506, 1.00 }, -- #10B981 (Original EUI)
+        accentHover = { 0.204, 0.827, 0.600, 1.00 },
+        accentDim   = { 0.063, 0.725, 0.506, 0.22 },
+        hex         = "10b981",
+    },
+    cyan = {
+        label       = "Agonia de Escarcha",
+        accent      = { 0.220, 0.741, 0.973, 1.00 }, -- #38BDF8
+        accentHover = { 0.400, 0.820, 1.000, 1.00 },
+        accentDim   = { 0.220, 0.741, 0.973, 0.22 },
+        hex         = "38bdf8",
+    },
+    gold = {
+        label       = "Luz Sagrada",
+        accent      = { 0.961, 0.620, 0.043, 1.00 }, -- #F59E0B
+        accentHover = { 0.984, 0.749, 0.141, 1.00 },
+        accentDim   = { 0.961, 0.620, 0.043, 0.22 },
+        hex         = "f59e0b",
+    },
+}
+
 AkameUI.Colors = {
-    bg           = { 0.04, 0.04, 0.06, 0.96 },
-    panel        = { 0.08, 0.08, 0.11, 0.88 },
-    panelLight   = { 0.11, 0.11, 0.15, 0.92 },
-    sidebar      = { 0.055, 0.055, 0.08, 0.88 },
-    border       = { 0.16, 0.16, 0.20, 1.00 },
-    borderDark   = { 0.02, 0.02, 0.03, 1.00 },
-    accent       = { 0.863, 0.149, 0.149, 1.00 }, -- #DC2626 Akame Crimson
-    accentHover  = { 0.937, 0.267, 0.267, 1.00 }, -- #EF4444
-    accentDim    = { 0.863, 0.149, 0.149, 0.22 },
-    text         = { 0.95, 0.95, 0.97, 1.00 },
-    textMuted    = { 0.58, 0.60, 0.66, 1.00 },
-    textDark     = { 0.40, 0.42, 0.48, 1.00 },
-    barBg        = { 0.06, 0.06, 0.09, 0.92 },
-    success      = { 0.133, 0.773, 0.369, 1.00 },
-    warning      = { 0.918, 0.702, 0.031, 1.00 },
+    bg          = { 0.039, 0.039, 0.055, 0.96 }, -- #0A0A0E Obsidian
+    panel       = { 0.071, 0.075, 0.102, 0.92 },
+    panelLight  = { 0.106, 0.110, 0.149, 0.94 },
+    sidebar     = { 0.051, 0.051, 0.075, 0.94 },
+    border      = { 0.165, 0.173, 0.220, 1.00 },
+    borderDark  = { 0.015, 0.015, 0.025, 1.00 },
+    accent      = { 0.863, 0.149, 0.149, 1.00 },
+    accentHover = { 0.945, 0.275, 0.275, 1.00 },
+    accentDim   = { 0.863, 0.149, 0.149, 0.22 },
+    text        = { 0.953, 0.957, 0.973, 1.00 },
+    textMuted   = { 0.580, 0.604, 0.667, 1.00 },
+    textDark    = { 0.400, 0.420, 0.480, 1.00 },
+    barBg       = { 0.055, 0.055, 0.082, 0.94 },
+    success     = { 0.133, 0.773, 0.369, 1.00 },
+    warning     = { 0.961, 0.620, 0.043, 1.00 },
+    danger      = { 0.937, 0.267, 0.267, 1.00 },
+    accentHex   = "dc2626",
 }
 
+function AkameUI:RefreshTheme()
+    local g = self.db and self.db.general
+    local key = (g and g.theme) or "crimson"
+    if key == "custom" and g and g.customAccent then
+        local c = g.customAccent
+        local r, gr, b = c[1] or 0.86, c[2] or 0.15, c[3] or 0.15
+        self.Colors.accent = { r, gr, b, 1 }
+        self.Colors.accentHover = { math.min(1, r + 0.12), math.min(1, gr + 0.12), math.min(1, b + 0.12), 1 }
+        self.Colors.accentDim = { r, gr, b, 0.22 }
+        self.Colors.accentHex = string.format("%02x%02x%02x", math.floor(r * 255), math.floor(gr * 255), math.floor(b * 255))
+        return
+    end
+    local preset = self.Themes[key] or self.Themes.crimson
+    self.Colors.accent = { preset.accent[1], preset.accent[2], preset.accent[3], 1 }
+    self.Colors.accentHover = { preset.accentHover[1], preset.accentHover[2], preset.accentHover[3], 1 }
+    self.Colors.accentDim = { preset.accentDim[1], preset.accentDim[2], preset.accentDim[3], 0.22 }
+    self.Colors.accentHex = preset.hex
+end
+
 -------------------------------------------------------------------------------
--- Default SavedVariables (AkameUIDB)
+-- 3. CombatQueue (estilo EllesmereUI AGENTS.md: diferir operaciones seguras)
+-------------------------------------------------------------------------------
+local combatQueue = {}
+local combatOrder = {}
+local inCombat = false
+
+AkameUI.CombatQueue = {}
+
+function AkameUI.CombatQueue:Defer(key, fn)
+    if type(fn) ~= "function" then return end
+    if not InCombatLockdown() and not inCombat then
+        local ok, err = pcall(fn)
+        if not ok then
+            AkameUI:PrintError("CombatQueue(" .. tostring(key) .. "): " .. tostring(err))
+        end
+        return
+    end
+    local k = tostring(key or fn)
+    if not combatQueue[k] then
+        table.insert(combatOrder, k)
+    end
+    combatQueue[k] = fn
+end
+
+function AkameUI.CombatQueue:Flush()
+    if InCombatLockdown() then return end
+    for i = 1, #combatOrder do
+        local k = combatOrder[i]
+        local fn = combatQueue[k]
+        combatQueue[k] = nil
+        if fn then
+            local ok, err = pcall(fn)
+            if not ok then
+                AkameUI:PrintError("CombatQueue(" .. tostring(k) .. "): " .. tostring(err))
+            end
+        end
+    end
+    wipe(combatOrder)
+end
+
+local combatWatcher = CreateFrame("Frame")
+combatWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+combatWatcher:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+        inCombat = true
+    else
+        inCombat = false
+        AkameUI.CombatQueue:Flush()
+    end
+end)
+
+-------------------------------------------------------------------------------
+-- 4. Esquema Completo de SavedVariables (AkameUIDB - 14 Módulos)
 -------------------------------------------------------------------------------
 AkameUI.Defaults = {
     general = {
-        uiScale = 0.85,
-        applyUIScale = false,
-        statusbarStyle = "flat", -- "flat" | "gradient"
-        welcomeMessage = true,
+        theme          = "crimson",
+        customAccent   = { 0.863, 0.149, 0.149 },
+        barTexture     = "flat", -- "flat" | "gradient"
+        uiScaleEnabled = true,
+        uiScale        = 0.85,
+        fontScale      = 1.00,
+        setupDone      = false,
+        welcomeMsg     = true,
     },
     unitframes = {
-        enabled = true,
-        hideBlizzardArt = true,
+        enabled          = true,
         classColorHealth = true,
-        showPercent = true,
+        showPercent      = true,
+        showPortraits    = true, -- icono de clase / retrato 2D cuadrado
+        showAuras        = true,
+        targetBuffs      = 8,
+        targetDebuffs    = 16,
+        playerWidth      = 220,
+        playerHeight     = 44,
+        targetWidth      = 220,
+        targetHeight     = 44,
+        totWidth         = 126,
+        totHeight        = 30,
+        focusWidth       = 176,
+        focusHeight      = 36,
+        petWidth         = 126,
+        petHeight        = 28,
+        bossWidth        = 186,
+        bossHeight       = 36,
+        powerHeight      = 8,
+        castbarPlayer    = true,
+        castbarTarget    = true,
+        castbarFocus     = true,
+        castWidth        = 250,
+        castHeight       = 24,
+        targetCastWidth  = 220,
+        targetCastHeight = 20,
+        latencyBar       = true,
     },
     groupframes = {
-        enabled = true,
-        hideBlizzardArt = true,
-        classColorHealth = true,
-        showPercent = true,
+        enabled         = true,
+        partyEnabled    = true,
+        raidEnabled     = true,
+        partyWidth      = 168,
+        partyHeight     = 38,
+        raidWidth       = 82,
+        raidHeight      = 38,
+        raidCols        = 5,
+        rangeAlpha      = 0.42,
+        showRoleIcons   = true,
+        showDispellable = true,
+        showPower       = true,
+        previewMode     = false,
     },
     actionbars = {
-        enabled = true,
-        hideGryphons = true,
-        hideBarArt = true,
-        crimsonHover = true,
-        skinXPBar = true,
-        showHotkeys = true,
+        enabled       = true,
+        hideGryphons  = true,
+        showHotkeys   = true,
+        shortenKeys   = true,
+        showMacros    = false,
+        rangeTint     = true,
+        cooldownText  = true,
+        bars = {
+            bar1      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
+            bar2      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
+            bar3      = { enabled = true, size = 34, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
+            bar4      = { enabled = true, size = 32, spacing = 4, perRow = 1,  fadeMode = "mouseover", fadeAlpha = 0.15 },
+            bar5      = { enabled = true, size = 32, spacing = 4, perRow = 1,  fadeMode = "mouseover", fadeAlpha = 0.15 },
+            pet       = { enabled = true, size = 28, spacing = 4, perRow = 10, fadeMode = "always", fadeAlpha = 0.25 },
+            stance    = { enabled = true, size = 30, spacing = 4, perRow = 10, fadeMode = "always", fadeAlpha = 0.25 },
+            micromenu = { enabled = true, size = 24, spacing = 2, perRow = 10, fadeMode = "mouseover", fadeAlpha = 0.20 },
+            bags      = { enabled = false, size = 28, spacing = 3, perRow = 5, fadeMode = "mouseover", fadeAlpha = 0.20 },
+        },
     },
-    castbar = {
-        enabled = true,
-        width = 260,
-        height = 22,
-        scale = 1.0,
-        posY = -175,
-        showIcon = true,
-        showTime = true,
-    },
-    cooldowns = {
-        enabled = true,
-        iconSize = 34,
-        maxIcons = 8,
-        spacing = 6,
+    resourcebars = {
+        enabled              = true,
+        primaryEnabled       = true,
+        width                = 250,
+        height               = 15,
+        textFormat           = "both", -- "cur" | "curmax" | "pct" | "both" | "none"
+        showFiveSecSpark     = true,
+        classResourceEnabled = true,
+        druidManaEnabled     = true,
+        swingTimerEnabled    = false,
+        gcdBarEnabled        = false,
+        customPowerColors    = false,
+        powerColors = {
+            MANA        = { 0.18, 0.52, 0.96 },
+            RAGE        = { 0.90, 0.20, 0.22 },
+            ENERGY      = { 0.96, 0.82, 0.18 },
+            RUNIC_POWER = { 0.00, 0.82, 1.00 },
+            FOCUS       = { 1.00, 0.52, 0.22 },
+        },
     },
     nameplates = {
-        enabled = true,
-        width = 112,
-        height = 10,
+        enabled            = true,
+        width              = 136,
+        height             = 13,
+        castHeight         = 11,
+        targetScale        = 1.15,
+        nonTargetAlpha     = 0.78,
+        showDebuffs        = true,
+        showLevel          = true,
+        showPercent        = true,
+        showTargetArrows   = true,
+        classColorPlayers  = true,
+        detectCasters      = true,
+        threatMode         = "auto", -- "off" | "auto" | "tank" | "dps"
+        executeEnabled     = true,
+        executePct         = 20,
+        colors = {
+            hostile           = { 0.88, 0.18, 0.22 }, -- Rojo hostil
+            caster            = { 0.68, 0.32, 0.96 }, -- Violeta caster/prioridad
+            elite             = { 0.96, 0.52, 0.12 }, -- Naranja/Oro elite/jefe
+            neutral           = { 0.95, 0.76, 0.16 }, -- Amarillo neutral
+            friendly          = { 0.16, 0.78, 0.38 }, -- Verde amistoso
+            tapped            = { 0.50, 0.52, 0.56 }, -- Gris reclamado
+            execute           = { 1.00, 0.12, 0.45 }, -- Rosa/Carmesí execute <20%
+            tankAggro         = { 0.15, 0.82, 0.42 }, -- Verde tienes agro (Tank)
+            tankLosing        = { 0.96, 0.60, 0.10 }, -- Ámbar transición agro
+            tankNoAggro       = { 0.92, 0.18, 0.22 }, -- Rojo sin agro
+            castInterruptible = { 0.98, 0.76, 0.12 }, -- Dorado brillante ¡CORTAR!
+            castUninterruptible = { 0.48, 0.50, 0.56 }, -- Acero bloqueado INMUNE
+        },
+    },
+    cooldowns = {
+        enabled            = true,
+        iconSize           = 34,
+        maxIcons           = 8,
+        showTrinkets       = true,
+        procGlow           = true,
+        kickTrackerEnabled = true,
+        kickWidth          = 175,
     },
     minimap = {
-        enabled = true,
-        squareMask = true,
-        wheelZoom = true,
-        showZone = true,
-        showClock = true,
-        showCoords = true,
-        showAkameButton = true,
+        enabled             = true,
+        size                = 156,
+        showCoords          = true,
+        showClock           = true,
+        showZone            = true,
+        buttonDrawerEnabled = true, -- Agrupar botones de addons en 1 solo botón acorde al mapa
+        drawerCols          = 4,
+        drawerBtnSize       = 26,
+    },
+    bags = {
+        enabled           = true,
+        cols              = 10,
+        bankCols          = 14,
+        slotSize          = 36,
+        showItemLevel     = true,
+        showQualityBorder = true,
+    },
+    buffreminders = {
+        enabled           = true,
+        skinPlayerAuras   = true,
+        showReminders     = true,
+        reminderSize      = 36,
+        onlyInCombatGroup = false,
+    },
+    chat = {
+        enabled         = true,
+        backdropAlpha   = 0.82,
+        classColorNames = true,
+        shortChannels   = true,
+        clickableURLs   = true,
+        copyButton      = true,
+        timestamps      = false,
+    },
+    databars = {
+        enabled        = true,
+        xpRepEnabled   = true,
+        xpWidth        = 456,
+        xpHeight       = 10,
+        infoBarEnabled = true,
+        infoWidth      = 456,
+        showFPS        = true,
+        showMS         = true,
+        showDurability = true,
+        showGold       = true,
+        showBags       = true,
+        showFriends    = true,
+        showGuild      = true,
+    },
+    meters = {
+        enabled         = true,
+        visible         = false,
+        mode            = "dps", -- "dps" | "damage" | "hps" | "threat"
+        width           = 230,
+        height          = 175,
+        autoResetCombat = true,
     },
     qol = {
-        enabled = true,
-        autoSellGrey = true,
-        autoRepair = true,
-        useGuildRepair = false,
-        cleanChat = true,
+        enabled           = true,
+        autoRepair        = true,
+        guildRepair       = true,
+        autoSellGrays     = true,
+        fastLoot          = true,
+        skinTooltips      = true,
+        tooltipShowIDs    = true,
+        tooltipShowToT    = true,
+        tooltipCursor     = false,
+        skinQuestTracker  = true,
+        cursorRingEnabled = false,
+        cursorRingGCD     = true,
+        cursorRingSize    = 36,
+        mapCoords         = true,
+        mapFadeMoving     = true,
     },
     positions = {},
+    goldLedger = {},
 }
 
 -------------------------------------------------------------------------------
--- Table utilities
+-- 5. Utilidades Visuales, Fuentes, Backdrops y ColorPicker
 -------------------------------------------------------------------------------
-local function CopyDefaults(src, dst)
-    if type(src) ~= "table" then return dst end
-    if type(dst) ~= "table" then dst = {} end
+local function DeepCopy(src)
+    if type(src) ~= "table" then return src end
+    local out = {}
     for k, v in pairs(src) do
+        out[k] = DeepCopy(v)
+    end
+    return out
+end
+
+local function MergeDefaults(dst, defaults)
+    if type(dst) ~= "table" then dst = {} end
+    for k, v in pairs(defaults) do
         if type(v) == "table" then
-            dst[k] = CopyDefaults(v, dst[k])
+            dst[k] = MergeDefaults(dst[k], v)
         elseif dst[k] == nil then
             dst[k] = v
         end
@@ -136,79 +410,39 @@ local function CopyDefaults(src, dst)
     return dst
 end
 
-local function DeepCopy(src)
-    if type(src) ~= "table" then return src end
-    local copy = {}
-    for k, v in pairs(src) do
-        copy[k] = DeepCopy(v)
-    end
-    return copy
-end
+AkameUI.DeepCopy = DeepCopy
 
-function AkameUI:ResetDB()
-    AkameUIDB = DeepCopy(self.Defaults)
-    self.db = AkameUIDB
-end
-
--------------------------------------------------------------------------------
--- Printing & Formatting helpers
--------------------------------------------------------------------------------
 function AkameUI:Print(msg)
-    if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffdc2626Akame|r|cffffffffUI|r: " .. tostring(msg))
-    end
+    local hex = self.Colors.accentHex or "dc2626"
+    DEFAULT_CHAT_FRAME:AddMessage("|cff" .. hex .. "Akame|r|cffffffffUI|r: " .. tostring(msg))
 end
 
-function AkameUI:FormatNumber(val)
-    if not val then return "0" end
-    if val >= 1000000 then
-        return string.format("%.2fM", val / 1000000)
-    elseif val >= 10000 then
-        return string.format("%.1fk", val / 1000)
-    elseif val >= 1000 then
-        return string.format("%.2fk", val / 1000)
-    end
-    return tostring(math.floor(val + 0.5))
-end
-
-function AkameUI:FormatMoney(copper)
-    copper = math.floor(tonumber(copper) or 0)
-    local g = math.floor(copper / 10000)
-    local s = math.floor((copper % 10000) / 100)
-    local c = copper % 100
-    if g > 0 then
-        return string.format("|cffffd700%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", g, s, c)
-    elseif s > 0 then
-        return string.format("|cffc7c7cf%ds|r |cffeda55f%dc|r", s, c)
-    end
-    return string.format("|cffeda55f%dc|r", c)
+function AkameUI:PrintError(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffef4444AkameUI [Error]|r: " .. tostring(msg))
 end
 
 function AkameUI:GetStatusBarTexture()
-    if self.db and self.db.general and self.db.general.statusbarStyle == "gradient" then
+    if self.db and self.db.general and self.db.general.barTexture == "gradient" then
         return self.Media.STATUSBAR_GRADIENT
     end
     return self.Media.STATUSBAR_FLAT
 end
 
--------------------------------------------------------------------------------
--- WoW 3.3.5a Safe Drawing Helpers (NO SetColorTexture, NO BackdropTemplate)
--------------------------------------------------------------------------------
 function AkameUI:SetFont(fontString, size, flags, bold)
-    if not fontString then return end
-    local path = bold and self.Media.FONT_BOLD or self.Media.FONT_REGULAR
-    local ok = fontString:SetFont(path, size or 12, flags or "")
+    if not fontString or not fontString.SetFont then return end
+    local scale = (self.db and self.db.general and self.db.general.fontScale) or 1.0
+    local finalSize = math.max(7, math.floor((size or 12) * scale + 0.5))
+    local fontPath = bold and self.Media.FONT_BOLD or self.Media.FONT_REGULAR
+    local ok = fontString:SetFont(fontPath, finalSize, flags or "")
     if not ok then
-        fontString:SetFont(STANDARD_TEXT_FONT, size or 12, flags or "")
+        fontString:SetFont("Fonts\\FRIZQT__.TTF", finalSize, flags or "")
     end
-    fontString:SetShadowOffset(1, -1)
-    fontString:SetShadowColor(0, 0, 0, 0.85)
 end
 
 function AkameUI:CreateSolidTexture(parent, layer, r, g, b, a)
     local tex = parent:CreateTexture(nil, layer or "BACKGROUND")
     tex:SetTexture(self.Media.SOLID)
-    tex:SetVertexColor(r or 0.04, g or 0.04, b or 0.06, a or 1)
+    tex:SetVertexColor(r or 0, g or 0, b or 0, a == nil and 1 or a)
     return tex
 end
 
@@ -216,221 +450,450 @@ function AkameUI:CreateBackdrop(frame, bgColor, borderColor, edgeSize)
     if not frame or not frame.SetBackdrop then return end
     local bg = bgColor or self.Colors.bg
     local bd = borderColor or self.Colors.border
-    local edge = edgeSize or 1
-
+    local es = edgeSize or 1
     frame:SetBackdrop({
         bgFile   = self.Media.SOLID,
-        edgeFile = (edge > 0) and self.Media.SOLID or nil,
+        edgeFile = self.Media.SOLID,
         tile     = false,
         tileSize = 0,
-        edgeSize = edge,
-        insets   = { left = edge, right = edge, top = edge, bottom = edge },
+        edgeSize = es,
+        insets   = { left = es, right = es, top = es, bottom = es },
     })
-    frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.96)
-    if edge > 0 then
-        frame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.95)
+    frame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1.0)
+end
+
+function AkameUI:SkinIcon(tex)
+    if tex and tex.SetTexCoord then
+        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
 end
 
-function AkameUI:CreatePixelBorder(frame, color, thickness, offset)
-    if not frame then return nil end
-    local c = color or self.Colors.border
-    local t = thickness or 1
-    local o = offset or 0
-
-    if not frame._akameBorder then
-        local b = {}
-        b.top    = self:CreateSolidTexture(frame, "OVERLAY", c[1], c[2], c[3], c[4] or 1)
-        b.bottom = self:CreateSolidTexture(frame, "OVERLAY", c[1], c[2], c[3], c[4] or 1)
-        b.left   = self:CreateSolidTexture(frame, "OVERLAY", c[1], c[2], c[3], c[4] or 1)
-        b.right  = self:CreateSolidTexture(frame, "OVERLAY", c[1], c[2], c[3], c[4] or 1)
-
-        b.top:SetPoint("TOPLEFT", frame, "TOPLEFT", -o, o)
-        b.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", o, o)
-        b.top:SetHeight(t)
-
-        b.bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -o, -o)
-        b.bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", o, -o)
-        b.bottom:SetHeight(t)
-
-        b.left:SetPoint("TOPLEFT", frame, "TOPLEFT", -o, o)
-        b.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -o, -o)
-        b.left:SetWidth(t)
-
-        b.right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", o, o)
-        b.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", o, -o)
-        b.right:SetWidth(t)
-
-        frame._akameBorder = b
-    else
-        local b = frame._akameBorder
-        b.top:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-        b.bottom:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-        b.left:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-        b.right:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+function AkameUI:FormatNumber(v)
+    if not v then return "0" end
+    if v >= 1000000 then
+        return string.format("%.1fM", v / 1000000)
+    elseif v >= 10000 then
+        return string.format("%.1fk", v / 1000)
     end
-    return frame._akameBorder
+    return tostring(math.floor(v + 0.5))
 end
 
-function AkameUI:SetPixelBorderColor(frame, r, g, b, a)
-    if not frame or not frame._akameBorder then return end
-    local bd = frame._akameBorder
-    bd.top:SetVertexColor(r, g, b, a or 1)
-    bd.bottom:SetVertexColor(r, g, b, a or 1)
-    bd.left:SetVertexColor(r, g, b, a or 1)
-    bd.right:SetVertexColor(r, g, b, a or 1)
+function AkameUI:FormatTime(sec)
+    if not sec or sec <= 0 then return "" end
+    if sec >= 3600 then
+        return string.format("%dh", math.ceil(sec / 3600))
+    elseif sec >= 60 then
+        return string.format("%dm", math.ceil(sec / 60))
+    elseif sec >= 5 then
+        return string.format("%d", math.floor(sec + 0.5))
+    end
+    return string.format("%.1f", sec)
 end
 
 function AkameUI:GetUnitColor(unit)
-    if UnitIsPlayer(unit) then
-        local _, class = UnitClass(unit)
-        local color = class and RAID_CLASS_COLORS[class]
-        if color then
-            return color.r, color.g, color.b
-        end
-    end
-    if UnitIsTapped(unit) and not UnitIsTappedByPlayer(unit) then
-        return 0.55, 0.55, 0.55
-    end
-    local reaction = UnitReaction(unit, "player")
-    if reaction then
-        if reaction >= 5 then
-            return 0.22, 0.78, 0.35
-        elseif reaction == 4 then
-            return 0.90, 0.75, 0.20
+    if unit and UnitExists(unit) then
+        if UnitIsPlayer(unit) then
+            local _, classFile = UnitClass(unit)
+            local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+            if c then return c.r, c.g, c.b end
         else
-            return 0.86, 0.19, 0.19
-        end
-    end
-    return 0.863, 0.149, 0.149
-end
-
--------------------------------------------------------------------------------
--- Lightweight 3.3.5a Timer (replaces C_Timer which does not exist in WotLK)
--------------------------------------------------------------------------------
-local timerFrame = CreateFrame("Frame")
-local pendingTimers = {}
-
-timerFrame:SetScript("OnUpdate", function(self, elapsed)
-    local count = #pendingTimers
-    if count == 0 then
-        self:Hide()
-        return
-    end
-    local i = 1
-    while i <= #pendingTimers do
-        local t = pendingTimers[i]
-        t.remaining = t.remaining - elapsed
-        if t.remaining <= 0 then
-            table.remove(pendingTimers, i)
-            if t.fn then
-                pcall(t.fn)
+            if UnitIsTapped(unit) and not UnitIsTappedByPlayer(unit) then
+                return 0.52, 0.52, 0.56
             end
-        else
-            i = i + 1
+            local reaction = UnitReaction(unit, "player")
+            if reaction then
+                if reaction >= 5 then return 0.16, 0.78, 0.38 end
+                if reaction == 4 then return 0.95, 0.76, 0.16 end
+                return 0.88, 0.18, 0.22
+            end
         end
     end
-end)
-timerFrame:Hide()
+    return 0.20, 0.75, 0.35
+end
 
-function AkameUI:Delay(seconds, fn)
-    if type(fn) ~= "function" then return end
-    table.insert(pendingTimers, { remaining = seconds or 0.1, fn = fn })
-    timerFrame:Show()
+function AkameUI:OpenColorPicker(colorTbl, onChanged)
+    if not ColorPickerFrame or type(colorTbl) ~= "table" then return end
+    local prevR, prevG, prevB = colorTbl[1] or 1, colorTbl[2] or 1, colorTbl[3] or 1
+
+    ColorPickerFrame:Hide()
+    ColorPickerFrame.hasOpacity = false
+    ColorPickerFrame.func = function()
+        local r, g, b = ColorPickerFrame:GetColorRGB()
+        colorTbl[1], colorTbl[2], colorTbl[3] = r, g, b
+        if onChanged then onChanged(r, g, b) end
+    end
+    ColorPickerFrame.cancelFunc = function()
+        colorTbl[1], colorTbl[2], colorTbl[3] = prevR, prevG, prevB
+        if onChanged then onChanged(prevR, prevG, prevB) end
+    end
+    ColorPickerFrame:SetColorRGB(prevR, prevG, prevB)
+    ColorPickerFrame:Show()
 end
 
 -------------------------------------------------------------------------------
--- Module Registry & Lifecycle
+-- 6. Registro Unificado de Movers (Unlock Mode) y Click-to-Edit
 -------------------------------------------------------------------------------
-function AkameUI:RegisterModule(name, moduleTable)
-    if not name or not moduleTable then return end
-    self.Modules[name] = moduleTable
-    table.insert(self.ModuleOrder, name)
+-- spec = { key, label, frame, width, height, defaultPoint, defaultX, defaultY, tab, onPreview, onMove }
+function AkameUI:RegisterMover(spec)
+    if not spec or not spec.key then return end
+    if not self.MoverSpecs[spec.key] then
+        table.insert(self.MoverOrder, spec.key)
+    end
+    self.MoverSpecs[spec.key] = spec
+    if spec.frame and spec.tab then
+        self:RegisterClickTarget(spec.frame, spec.tab, spec.label)
+    end
+    self:ApplyMoverPosition(spec.key)
 end
 
-function AkameUI:ApplyGeneralSettings()
+function AkameUI:GetMoverPosition(key)
+    local spec = self.MoverSpecs[key]
+    local saved = self.db and self.db.positions and self.db.positions[key]
+    if saved and saved.point then
+        return saved.point, saved.x or 0, saved.y or 0, saved.scale or 1.0
+    end
+    if spec then
+        return spec.defaultPoint or "CENTER", spec.defaultX or 0, spec.defaultY or 0, 1.0
+    end
+    return "CENTER", 0, 0, 1.0
+end
+
+function AkameUI:ApplyMoverPosition(key)
+    local spec = self.MoverSpecs[key]
+    if not spec then return end
+    self.CombatQueue:Defer("mover_" .. key, function()
+        local point, x, y, scale = self:GetMoverPosition(key)
+        local target = spec.getFrame and spec.getFrame() or spec.frame
+        if target then
+            if target.SetMovable then target:SetMovable(true) end
+            if scale and scale > 0.4 and scale <= 2.5 and target.SetScale then
+                target:SetScale(scale)
+            end
+            target:ClearAllPoints()
+            target:SetPoint(point, UIParent, point, x, y)
+        end
+        if spec.onMove then
+            spec.onMove(point, x, y, scale)
+        end
+    end)
+end
+
+function AkameUI:ApplyAllMovers()
+    for _, key in ipairs(self.MoverOrder) do
+        self:ApplyMoverPosition(key)
+    end
+end
+
+function AkameUI:RegisterClickTarget(frame, tabKey, label)
+    if not frame or not tabKey then return end
+    self.ClickTargets[frame] = { frame = frame, tab = tabKey, label = label or tabKey }
+end
+
+-------------------------------------------------------------------------------
+-- 7. Presets de Layout y Perfiles Import/Export (estilo EllesmereUI / Wago)
+-------------------------------------------------------------------------------
+function AkameUI:ApplyLayoutPreset(preset)
+    if not self.db then return end
+    self.db.positions = self.db.positions or {}
+    local p = self.db.positions
+    if preset == "healer" then
+        p.Player      = { point = "CENTER", x = -270, y = -135, scale = 1 }
+        p.Target      = { point = "CENTER", x =  270, y = -135, scale = 1 }
+        p.ToT         = { point = "CENTER", x =  380, y = -180, scale = 1 }
+        p.Party       = { point = "CENTER", x =    0, y = -115, scale = 1 }
+        p.Raid        = { point = "CENTER", x =    0, y = -110, scale = 1 }
+        p.ResourceBar = { point = "CENTER", x =    0, y = -205, scale = 1 }
+        p.Cooldowns   = { point = "CENTER", x =    0, y = -240, scale = 1 }
+        p.PlayerCast  = { point = "CENTER", x =    0, y = -275, scale = 1 }
+    elseif preset == "compact" then
+        p.Player      = { point = "CENTER", x = -205, y = -155, scale = 0.95 }
+        p.Target      = { point = "CENTER", x =  205, y = -155, scale = 0.95 }
+        p.ToT         = { point = "CENTER", x =  315, y = -155, scale = 0.95 }
+        p.ResourceBar = { point = "CENTER", x =    0, y = -155, scale = 1 }
+        p.Cooldowns   = { point = "CENTER", x =    0, y = -120, scale = 1 }
+        p.PlayerCast  = { point = "CENTER", x =    0, y = -190, scale = 1 }
+    else -- "dps" (Ellesmere Default)
+        wipe(p)
+    end
+    self:ApplyAll()
+    self:ApplyAllMovers()
+    self:Print("Preset de diseño aplicado: |cff22c55e" .. tostring(preset):upper() .. "|r.")
+end
+
+local function SerializeVal(v)
+    local t = type(v)
+    if t == "number" then
+        return tostring(math.floor(v * 1000 + 0.5) / 1000)
+    elseif t == "boolean" then
+        return v and "1" or "0"
+    elseif t == "string" then
+        return string.format("%q", v:gsub("|", ""))
+    elseif t == "table" then
+        local parts = {}
+        for k, sub in pairs(v) do
+            if k ~= "goldLedger" then
+                local ks = type(k) == "number" and ("[" .. k .. "]") or tostring(k)
+                table.insert(parts, ks .. "=" .. SerializeVal(sub))
+            end
+        end
+        return "{" .. table.concat(parts, ",") .. "}"
+    end
+    return "nil"
+end
+
+function AkameUI:ExportProfileString()
+    if not self.db then return "" end
+    local snap = {
+        general      = self.db.general,
+        unitframes   = self.db.unitframes,
+        groupframes  = self.db.groupframes,
+        actionbars   = self.db.actionbars,
+        resourcebars = self.db.resourcebars,
+        nameplates   = self.db.nameplates,
+        minimap      = self.db.minimap,
+        positions    = self.db.positions,
+    }
+    return "AKAMEUI3:" .. SerializeVal(snap)
+end
+
+function AkameUI:ImportProfileString(raw)
+    if type(raw) ~= "string" then return false, "Texto vacio" end
+    local clean = raw:gsub("^%s+", ""):gsub("%s+$", "")
+    local body = clean:match("^AKAMEUI3:(.+)$")
+    if not body or body:find("function", 1, true) or body:find("%(", 1, false) then
+        return false, "Formato de perfil invalido o inseguro"
+    end
+    local fn, err = loadstring("return " .. body)
+    if not fn then return false, tostring(err) end
+    setfenv(fn, {})
+    local ok, parsed = pcall(fn)
+    if not ok or type(parsed) ~= "table" then
+        return false, "No se pudo decodificar el perfil"
+    end
+    for k, tbl in pairs(parsed) do
+        if type(tbl) == "table" and self.Defaults[k] ~= nil then
+            if k == "Boolean" then -- noop
+            elseif k == "positions" then
+                self.db.positions = tbl
+            else
+                self.db[k] = MergeDefaults(tbl, self.Defaults[k])
+            end
+        end
+    end
+    self:RefreshTheme()
+    self:ApplyAll()
+    self:ApplyAllMovers()
+    return true
+end
+
+-------------------------------------------------------------------------------
+-- 8. Sistema de Alerta de Nueva Versión de AkameUI (In-Game Banner)
+-------------------------------------------------------------------------------
+local updateBannerShown = false
+
+local function ParseVer(v)
+    if type(v) ~= "string" then return 0 end
+    local maj, min, pat = v:match("(%d+)%.(%d+)%.?(%d*)")
+    if not maj then return 0 end
+    return (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
+end
+
+AkameUI.ParseVersion = ParseVer
+
+function AkameUI:TriggerUpdateAlert(remoteVer)
+    if updateBannerShown then return end
+    local rNum = ParseVer(remoteVer)
+    if rNum <= self.VersionNum then return end
+    updateBannerShown = true
+
+    self:Print("|cfff59e0b¡Actualización disponible!|r Tienes |cffff5555v" .. self.Version .. "|r y la versión actual del servidor es |cff22c55ev" .. tostring(remoteVer) .. "|r. Actualiza desde |cffffffffAkame Launcher > Addons|r.")
+
+    local b = CreateFrame("Frame", "AkameUI_UpdateAlertBanner", UIParent)
+    b:SetSize(470, 54)
+    b:SetPoint("TOP", UIParent, "TOP", 0, -58)
+    b:SetFrameStrata("DIALOG")
+    self:CreateBackdrop(b, self.Colors.bg, self.Colors.warning, 1)
+
+    local title = b:CreateFontString(nil, "OVERLAY")
+    self:SetFont(title, 12, "OUTLINE", true)
+    title:SetPoint("TOPLEFT", b, "TOPLEFT", 14, -10)
+    title:SetText("|cfff59e0bACTUALIZACION DE AKAMEUI DISPONIBLE|r  |cff22c55ev" .. tostring(remoteVer) .. "|r")
+
+    local sub = b:CreateFontString(nil, "OVERLAY")
+    self:SetFont(sub, 10, "", false)
+    sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 14, 10)
+    sub:SetTextColor(0.82, 0.84, 0.90)
+    sub:SetText("Tienes instalada v" .. self.Version .. ". Abre Akame Launcher > Addons para actualizar en 1 clic.")
+
+    local close = CreateFrame("Button", nil, b)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", b, "TOPRIGHT", -6, -6)
+    self:CreateBackdrop(close, self.Colors.panel, self.Colors.border, 1)
+    local xfs = close:CreateFontString(nil, "OVERLAY")
+    self:SetFont(xfs, 11, "", true)
+    xfs:SetPoint("CENTER", 0, 0)
+    xfs:SetText("X")
+    close:SetScript("OnClick", function() b:Hide() end)
+end
+
+-------------------------------------------------------------------------------
+-- 9. Registro y Ciclo de Vida de Módulos
+-------------------------------------------------------------------------------
+function AkameUI:RegisterModule(name, mod)
+    if not self.Modules[name] then
+        table.insert(self.ModuleOrder, name)
+    end
+    self.Modules[name] = mod
+end
+
+function AkameUI:ApplyGlobalScale()
     if not self.db or not self.db.general then return end
-    if self.db.general.applyUIScale and not InCombatLockdown() then
-        local scale = tonumber(self.db.general.uiScale) or 0.85
-        if scale < 0.64 then scale = 0.64 end
-        if scale > 1.15 then scale = 1.15 end
-        SetCVar("useUiScale", 1)
-        SetCVar("uiScale", scale)
-        UIParent:SetScale(scale)
+    if self.db.general.uiScaleEnabled then
+        self.CombatQueue:Defer("uiscale", function()
+            local s = tonumber(self.db.general.uiScale) or 0.85
+            if s < 0.64 then s = 0.64 elseif s > 1.15 then s = 1.15 end
+            SetCVar("useUiScale", "1")
+            SetCVar("uiScale", tostring(s))
+            UIParent:SetScale(s)
+        end)
     end
 end
 
 function AkameUI:ApplyAll()
-    self:ApplyGeneralSettings()
+    self:RefreshTheme()
+    self:ApplyGlobalScale()
     for _, name in ipairs(self.ModuleOrder) do
         local mod = self.Modules[name]
         if mod and mod.Apply then
             local ok, err = pcall(mod.Apply, mod)
             if not ok then
-                self:Print("|cffff5555Error en modulo " .. name .. ":|r " .. tostring(err))
+                self:PrintError("Modulo " .. name .. ": " .. tostring(err))
             end
         end
     end
 end
 
--------------------------------------------------------------------------------
--- Boot Event Frame (Initial Load Fix: VARIABLES_LOADED + PLAYER_ENTERING_WORLD)
--------------------------------------------------------------------------------
-local bootFrame = CreateFrame("Frame")
-bootFrame:RegisterEvent("ADDON_LOADED")
-bootFrame:RegisterEvent("VARIABLES_LOADED")
-bootFrame:RegisterEvent("PLAYER_LOGIN")
-bootFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-
-local modulesInitialized = false
-local welcomePrinted = false
-
-local function EnsureDB()
-    if not AkameUI.db then
-        AkameUIDB = CopyDefaults(AkameUI.Defaults, AkameUIDB)
-        AkameUI.db = AkameUIDB
-    end
+function AkameUI:ResetToDefaults()
+    _G.AkameUIDB = DeepCopy(self.Defaults)
+    self.db = _G.AkameUIDB
+    self:RefreshTheme()
+    self:ApplyAll()
+    self:ApplyAllMovers()
+    self:Print("Configuracion restaurada a los valores predeterminados de AkameUI v3.0.")
 end
 
-local function InitAllModules()
-    if modulesInitialized then return end
-    modulesInitialized = true
-    EnsureDB()
-    AkameUI:ApplyGeneralSettings()
+-------------------------------------------------------------------------------
+-- 10. Bootstrap y Slash Commands (/akameui, /aui, /eui, /unlock, /euiedit, /kb)
+-------------------------------------------------------------------------------
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:RegisterEvent("PLAYER_LOGIN")
+loader:RegisterEvent("CHAT_MSG_ADDON")
 
-    for _, name in ipairs(AkameUI.ModuleOrder) do
-        local mod = AkameUI.Modules[name]
-        if mod and mod.Init then
-            local ok, err = pcall(mod.Init, mod)
-            if not ok then
-                AkameUI:Print("|cffff5555Error al iniciar " .. name .. ":|r " .. tostring(err))
-            end
-        end
-    end
-end
-
-bootFrame:SetScript("OnEvent", function(_, event, arg1)
+loader:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
-        AkameUIDB = CopyDefaults(AkameUI.Defaults, AkameUIDB)
-        AkameUI.db = AkameUIDB
-    elseif event == "VARIABLES_LOADED" then
-        EnsureDB()
-        AkameUI:ApplyGeneralSettings()
-    elseif event == "PLAYER_LOGIN" then
-        InitAllModules()
-        if not welcomePrinted and AkameUI.db and AkameUI.db.general.welcomeMessage then
-            welcomePrinted = true
-            AkameUI:Print("v" .. AkameUI.Version .. " (" .. AkameUI.Build .. ") cargado. Escribe |cffdc2626/akameui|r, |cffdc2626/akameui move|r o |cffdc2626/eui|r.")
+        _G.AkameUIDB = MergeDefaults(_G.AkameUIDB or {}, AkameUI.Defaults)
+        AkameUI.db = _G.AkameUIDB
+        AkameUI:RefreshTheme()
+
+        --Registrar oro del personaje en Gold Ledger
+        local realm = GetRealmName() or "Akame"
+        local pname = UnitName("player")
+        if pname then
+            AkameUI.db.goldLedger[realm] = AkameUI.db.goldLedger[realm] or {}
         end
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        InitAllModules()
-        -- Apply 100% immediately on world entry so UI matches ReloadUI from second 0
-        AkameUI:ApplyAll()
-        -- Re-apply shortly after in case Blizzard's UIParent_ManageFramePositions runs post-load
-        AkameUI:Delay(0.25, function()
-            if not InCombatLockdown() then
-                AkameUI:ApplyAll()
+
+        for _, name in ipairs(AkameUI.ModuleOrder) do
+            local mod = AkameUI.Modules[name]
+            if mod and mod.Init then
+                local ok, err = pcall(mod.Init, mod)
+                if not ok then
+                    AkameUI:PrintError("Init " .. name .. ": " .. tostring(err))
+                end
             end
-        end)
+        end
+    elseif event == "PLAYER_LOGIN" then
+        AkameUI:ApplyGlobalScale()
+        AkameUI:ApplyAll()
+        AkameUI:ApplyAllMovers()
+
+        -- Guardar oro actual en Gold Ledger
+        local realm = GetRealmName() or "Akame"
+        local pname = UnitName("player")
+        local _, classFile = UnitClass("player")
+        if pname and AkameUI.db then
+            AkameUI.db.goldLedger[realm] = AkameUI.db.goldLedger[realm] or {}
+            AkameUI.db.goldLedger[realm][pname] = {
+                money = GetMoney() or 0,
+                class = classFile or "WARRIOR",
+            }
+        end
+
+        -- Verificar versión contra AkameCore (que siempre se auto-actualiza con el parche)
+        if _G.AkameCore and _G.AkameCore.LatestAkameUIVersion then
+            AkameUI:TriggerUpdateAlert(_G.AkameCore.LatestAkameUIVersion)
+        end
+
+        -- Broadcast de versión entre jugadores de hermandad / grupo
+        if IsInGuild() then
+            pcall(SendAddonMessage, "AKAMEUI_VER", AkameUI.Version, "GUILD")
+        end
+
+        if AkameUI.db and AkameUI.db.general and AkameUI.db.general.welcomeMsg then
+            AkameUI:Print("v" .. AkameUI.Version .. " (EllesmereUI Full Suite 3.3.5a) activa. Usa |cff" .. AkameUI.Colors.accentHex .. "/eui|r, |cff" .. AkameUI.Colors.accentHex .. "/unlock|r, |cff" .. AkameUI.Colors.accentHex .. "/euiedit|r o |cff" .. AkameUI.Colors.accentHex .. "/kb|r.")
+        end
+
+        -- Abrir asistente rápido en la primera instalación si aún no se completó
+        if AkameUI.db and not AkameUI.db.general.setupDone and AkameUI.ShowSetupWizard then
+            AkameUI:ShowSetupWizard()
+        end
+    elseif event == "CHAT_MSG_ADDON" then
+        if arg1 == "AKAMEUI_VER" and arg2 then
+            AkameUI:TriggerUpdateAlert(arg2)
+        elseif arg1 == "AKAME_API" and type(arg2) == "string" then
+            local ver = arg2:match("^AKAMEUI_LATEST|([%d%.]+)")
+            if ver then
+                AkameUI:TriggerUpdateAlert(ver)
+            end
+        end
     end
 end)
+
+SLASH_AKAMEUI1 = "/akameui"
+SLASH_AKAMEUI2 = "/aui"
+SLASH_AKAMEUI3 = "/eui"
+SLASH_AKAMEUI4 = "/ellesmere"
+SlashCmdList["AKAMEUI"] = function(msg)
+    msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if msg == "reset" then
+        AkameUI:ResetToDefaults()
+    elseif msg == "move" or msg == "unlock" or msg == "edit" then
+        if AkameUI.ToggleEditMode then AkameUI:ToggleEditMode() end
+    elseif msg == "click" or msg == "inspect" then
+        if AkameUI.ToggleClickToEdit then AkameUI:ToggleClickToEdit() end
+    elseif msg == "kb" or msg == "keybind" then
+        if AkameUI.ToggleQuickKeybind then AkameUI:ToggleQuickKeybind() end
+    elseif msg == "dps" or msg == "meter" then
+        if AkameUI.ToggleMeter then AkameUI:ToggleMeter() end
+    elseif msg == "wizard" or msg == "setup" then
+        if AkameUI.ShowSetupWizard then AkameUI:ShowSetupWizard() end
+    else
+        if AkameUI.ToggleOptions then AkameUI:ToggleOptions() end
+    end
+end
+
+SLASH_AKAMEUNLOCK1 = "/unlock"
+SlashCmdList["AKAMEUNLOCK"] = function()
+    if AkameUI.ToggleEditMode then AkameUI:ToggleEditMode() end
+end
+
+SLASH_AKAMECLICKEDIT1 = "/euiedit"
+SlashCmdList["AKAMECLICKEDIT"] = function()
+    if AkameUI.ToggleClickToEdit then AkameUI:ToggleClickToEdit() end
+end
+
+SLASH_AKAMEKB1 = "/kb"
+SlashCmdList["AKAMEKB"] = function()
+    if AkameUI.ToggleQuickKeybind then AkameUI:ToggleQuickKeybind() end
+end

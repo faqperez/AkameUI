@@ -1,18 +1,23 @@
 ## Interface: 30300
-## Title: |cffdc2626Akame|r|cffffffffUI|r
-## Notes: Suite QoL Full WotLK 3.3.5a del fork de EllesmereUI por Akame Studio. Interfaz oscura obsidiana y carmesi. Usa /akameui, /aui o /eui.
-## Author: Akame Studio (github.com/faqperez/AkameUI)
-## Version: 2.5.1
+## Title: |cffdc2626Akame|r|cffffffffUI|r |cff9ca3afv3.0|r
+## Notes: Suite Completa EllesmereUI adaptada a WotLK 3.3.5a por Akame Studio. Marcos propios, Barras, Placas con Corte de Cast, Cajon de Minimapa, Bolsas, Recursos, Medidor DPS y QoL. Comandos: /akameui, /eui, /unlock, /euiedit, /kb.
+## Author: Akame Studio (Fork de EllesmereUI - github.com/faqperez/AkameUI)
+## Version: 3.0.0
 ## SavedVariables: AkameUIDB
 
 AkameUI_Core.lua
+AkameUI_BlizzardDisposer.lua
 AkameUI_UnitFrames.lua
 AkameUI_GroupFrames.lua
 AkameUI_ActionBars.lua
-AkameUI_Castbar.lua
-AkameUI_Cooldowns.lua
+AkameUI_ResourceBars.lua
 AkameUI_Nameplates.lua
+AkameUI_Cooldowns.lua
+AkameUI_BuffReminders.lua
 AkameUI_Minimap.lua
+AkameUI_Bags.lua
+AkameUI_ChatData.lua
+AkameUI_Meters.lua
 AkameUI_QoL.lua
-AkameUI_EditMode.lua
+AkameUI_UnlockMode.lua
 AkameUI_Options.lua

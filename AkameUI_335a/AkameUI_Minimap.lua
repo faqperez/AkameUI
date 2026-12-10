@@ -1,284 +1,413 @@
 -------------------------------------------------------------------------------
--- AkameUI_Minimap.lua
--- Clean square EllesmereUI minimap for WoW 3.3.5a (Interface 30300).
--- Square WHITE8x8 mask, 1px obsidian border with crimson top accent,
--- mouse wheel zoom, zone label on top, clock + coordinates on bottom,
--- and official 3.3.5a circular Akame emblem button (SetPortraitToTexture).
+-- AkameUI_Minimap.lua (v3.0.0 - Movable Square Minimap + Addon Button Drawer)
+-- Minimapa cuadrado Obsidiana 100% movible + Cajon Agrupador de Botones del
+-- Mapa (agrupa todos los iconos de addons en 1 solo boton acorde al mapa).
 -------------------------------------------------------------------------------
 
 local AkameUI = _G.AkameUI
 if not AkameUI then return end
 
 local MM = {}
-local initialized = false
+local holder, zoneText, clockText, coordText
+local drawerBtn, drawerPanel, akameSelfBtn
+local collectedButtons = {}
+local savedButtonState = {}
 
--------------------------------------------------------------------------------
--- Zone PvP color helper
--------------------------------------------------------------------------------
-local function GetZoneColor()
-    local pvpType = GetZonePVPInfo()
-    if pvpType == "sanctuary" then
-        return 0.41, 0.80, 0.94
-    elseif pvpType == "arena" or pvpType == "hostile" then
-        return 0.863, 0.149, 0.149
-    elseif pvpType == "friendly" then
-        return 0.22, 0.82, 0.36
-    elseif pvpType == "contested" then
-        return 0.95, 0.72, 0.22
+local IGNORE_BUTTONS = {
+    MinimapBackdrop = true,
+    MinimapCompassTexture = true,
+    MiniMapMailFrame = true,
+    MiniMapBattlefieldFrame = true,
+    MiniMapLFGFrame = true,
+    MiniMapTracking = true,
+    MiniMapTrackingButton = true,
+    MiniMapMeetingStoneFrame = true,
+    MiniMapVoiceChatFrame = true,
+    MiniMapWorldMapButton = true,
+    MiniMapInstanceDifficulty = true,
+    GuildInstanceDifficulty = true,
+    GameTimeFrame = true,
+    TimeManagerClockButton = true,
+    MinimapZoomIn = true,
+    MinimapZoomOut = true,
+    MinimapZoneTextButton = true,
+    AkameUI_MinimapHolder = true,
+    AkameUI_MinimapDrawerBtn = true,
+    AkameUI_MinimapDrawerPanel = true,
+}
+
+local function IsAddonMinimapButton(f)
+    if not f or type(f) ~= "table" or not f.GetObjectType then return false end
+    local oType = f:GetObjectType()
+    if oType ~= "Button" and oType ~= "Frame" then return false end
+    local name = f:GetName()
+    if not name or IGNORE_BUTTONS[name] then return false end
+    -- Ignorar pines dinámicos de Questie/Astrolabe sobre el mapa
+    if name:find("^QuestieFrame") or name:find("^Astrolabe") or name:find("^GatherMatePin") then
+        return false
     end
-    return AkameUI.Colors.text[1], AkameUI.Colors.text[2], AkameUI.Colors.text[3]
+    if oType == "Button" then return true end
+    if name:find("Minimap") or name:find("LibDBIcon") or name:find("MapBtn") then
+        return true
+    end
+    return false
 end
 
-local function UpdateZoneLabel()
-    if not MM.zoneText then return end
-    local zone = GetMinimapZoneText() or ""
-    local r, g, b = GetZoneColor()
-    MM.zoneText:SetText(zone)
-    MM.zoneText:SetTextColor(r, g, b, 1)
-end
-
--------------------------------------------------------------------------------
--- Build top zone bar, bottom clock/coords bar, and circular Akame button
--------------------------------------------------------------------------------
-local function BuildMinimapOverlays()
-    if MM.container then return end
-
-    -- Top Zone Bar
-    local topBar = CreateFrame("Frame", "AkameUI_MinimapTopBar", Minimap)
-    topBar:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", -2, 3)
-    topBar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 2, 3)
-    topBar:SetHeight(18)
-    AkameUI:CreateBackdrop(topBar, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
-
-    local topAccent = AkameUI:CreateSolidTexture(topBar, "OVERLAY",
-        AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
-    topAccent:SetPoint("TOPLEFT", topBar, "TOPLEFT", 1, -1)
-    topAccent:SetPoint("TOPRIGHT", topBar, "TOPRIGHT", -1, -1)
-    topAccent:SetHeight(2)
-
-    local zoneText = topBar:CreateFontString(nil, "OVERLAY")
-    AkameUI:SetFont(zoneText, 10, "OUTLINE", true)
-    zoneText:SetPoint("LEFT", topBar, "LEFT", 5, -1)
-    zoneText:SetPoint("RIGHT", topBar, "RIGHT", -5, -1)
-    zoneText:SetJustifyH("CENTER")
-    MM.topBar = topBar
-    MM.zoneText = zoneText
-
-    -- Bottom Info Bar (Clock left + Coords right)
-    local botBar = CreateFrame("Frame", "AkameUI_MinimapBottomBar", Minimap)
-    botBar:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", -2, -3)
-    botBar:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 2, -3)
-    botBar:SetHeight(18)
-    AkameUI:CreateBackdrop(botBar, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
-
-    local clockText = botBar:CreateFontString(nil, "OVERLAY")
-    AkameUI:SetFont(clockText, 10, "OUTLINE", false)
-    clockText:SetTextColor(AkameUI.Colors.text[1], AkameUI.Colors.text[2], AkameUI.Colors.text[3], 1)
-    clockText:SetPoint("LEFT", botBar, "LEFT", 6, 0)
-    clockText:SetJustifyH("LEFT")
-
-    local coordText = botBar:CreateFontString(nil, "OVERLAY")
-    AkameUI:SetFont(coordText, 10, "OUTLINE", false)
-    coordText:SetTextColor(AkameUI.Colors.textMuted[1], AkameUI.Colors.textMuted[2], AkameUI.Colors.textMuted[3], 1)
-    coordText:SetPoint("RIGHT", botBar, "RIGHT", -6, 0)
-    coordText:SetJustifyH("RIGHT")
-
-    MM.botBar = botBar
-    MM.clockText = clockText
-    MM.coordText = coordText
-
-    -- Periodic updater (0.5s via OnUpdate - WotLK 3.3.5a native)
-    local elapsedAcc = 0.5
-    botBar:SetScript("OnUpdate", function(_, elapsed)
-        elapsedAcc = elapsedAcc + elapsed
-        if elapsedAcc < 0.5 then return end
-        elapsedAcc = 0
-
-        local db = AkameUI.db and AkameUI.db.minimap
-        if not db or not db.enabled then return end
-
-        if db.showClock then
-            clockText:SetText(date("%H:%M"))
-            clockText:Show()
-        else
-            clockText:Hide()
+local function StripCircularRingAndSquareSkin(btn)
+    if not savedButtonState[btn] then
+        local pts = {}
+        for i = 1, btn:GetNumPoints() do
+            pts[i] = { btn:GetPoint(i) }
         end
+        savedButtonState[btn] = {
+            parent = btn:GetParent(),
+            points = pts,
+            w = btn:GetWidth(),
+            h = btn:GetHeight(),
+            strata = btn:GetFrameStrata(),
+        }
+    end
 
-        if db.showCoords then
-            local x, y = GetPlayerMapPosition("player")
-            if x and y and (x > 0 or y > 0) then
-                coordText:SetText(string.format("%.1f, %.1f", x * 100, y * 100))
+    for _, reg in ipairs({ btn:GetRegions() }) do
+        if reg and reg:GetObjectType() == "Texture" then
+            local tex = tostring(reg:GetTexture() or "")
+            local low = tex:lower()
+            if low:find("trackingborder") or low:find("minimap%-background") or low:find("zoombutton%-highlight") then
+                reg:SetAlpha(0)
+                reg:Hide()
             else
-                coordText:SetText("--, --")
-            end
-            coordText:Show()
-        else
-            coordText:Hide()
-        end
-    end)
-
-    -- Official WoW 3.3.5a 100% ROUND Minimap Button (31x31 + MiniMap-TrackingBorder)
-    local akameBtn = CreateFrame("Button", "AkameUI_MinimapButton", Minimap)
-    akameBtn:SetWidth(31)
-    akameBtn:SetHeight(31)
-    akameBtn:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", -10, -10)
-    akameBtn:SetFrameStrata("MEDIUM")
-    akameBtn:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-    akameBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
-
-    -- Circular dark backing
-    local bg = akameBtn:CreateTexture(nil, "BACKGROUND")
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    bg:SetWidth(24)
-    bg:SetHeight(24)
-    bg:SetPoint("CENTER", akameBtn, "CENTER", 0, 1)
-
-    -- Round portrait-masked Akame emblem icon
-    local icon = akameBtn:CreateTexture(nil, "ARTWORK")
-    icon:SetWidth(20)
-    icon:SetHeight(20)
-    icon:SetPoint("CENTER", akameBtn, "CENTER", 0, 1)
-    SetPortraitToTexture(icon, "Interface\\AddOns\\AkameUI\\media\\akame_icon.tga")
-    akameBtn._icon = icon
-
-    -- Official WoW 3.3.5a circular tracking ring border (54x54 at TOPLEFT 0, 0)
-    local border = akameBtn:CreateTexture(nil, "OVERLAY")
-    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    border:SetWidth(54)
-    border:SetHeight(54)
-    border:SetPoint("TOPLEFT", akameBtn, "TOPLEFT", 0, 0)
-    akameBtn._border = border
-
-    akameBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    akameBtn:SetScript("OnClick", function(_, button)
-        if button == "LeftButton" then
-            if AkameUI.ToggleOptions then
-                AkameUI:ToggleOptions()
-            end
-        elseif button == "RightButton" then
-            if IsShiftKeyDown() then
-                ReloadUI()
-            elseif AkameUI.ToggleEditMode then
-                AkameUI:ToggleEditMode()
-            elseif MiniMapTrackingButton and MiniMapTrackingButton:GetScript("OnClick") then
-                MiniMapTrackingButton:Click()
+                local dl = reg:GetDrawLayer()
+                if dl == "ARTWORK" or dl == "BACKGROUND" or dl == "BORDER" or reg == btn.icon or reg == btn.Icon then
+                    reg:ClearAllPoints()
+                    reg:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+                    reg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+                    AkameUI:SkinIcon(reg)
+                end
             end
         end
-    end)
+    end
 
-    akameBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cffdc2626Akame|r|cffffffffUI|r v" .. AkameUI.Version, 1, 1, 1)
-        GameTooltip:AddLine("Click izquierdo: Abrir configuracion (/akameui)", 0.85, 0.85, 0.88)
-        GameTooltip:AddLine("Click derecho: Modo Edicion (/akameui move)", 0.85, 0.85, 0.88)
-        GameTooltip:AddLine("Shift + Click derecho: Recargar UI", 0.65, 0.67, 0.72)
-        GameTooltip:Show()
-    end)
-    akameBtn:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-
-    MM.akameBtn = akameBtn
-    MM.container = true
+    if not btn._akameDrawerSkin then
+        local bg = CreateFrame("Frame", nil, btn)
+        bg:SetAllPoints(btn)
+        bg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1))
+        AkameUI:CreateBackdrop(bg, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+        btn._akameDrawerSkin = bg
+    end
+    btn._akameDrawerSkin:Show()
 end
 
--------------------------------------------------------------------------------
--- Module Apply & Init
--------------------------------------------------------------------------------
-function MM:Apply()
-    if not AkameUI.db or not AkameUI.db.minimap.enabled then return end
+local function RestoreAddonButtons()
+    for btn, st in pairs(savedButtonState) do
+        if btn._akameDrawerSkin then btn._akameDrawerSkin:Hide() end
+        btn:SetParent(st.parent or Minimap)
+        btn:SetSize(st.w or 31, st.h or 31)
+        btn:ClearAllPoints()
+        if #st.points > 0 then
+            for _, p in ipairs(st.points) do
+                btn:SetPoint(p[1], p[2], p[3], p[4], p[5])
+            end
+        else
+            btn:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -12, -12)
+        end
+        btn:Show()
+    end
+end
+
+local function RefreshAddonDrawer()
+    if not drawerBtn or not drawerPanel or not holder then return end
     local db = AkameUI.db.minimap
-
-    -- Square mask (EllesmereUI signature)
-    if db.squareMask then
-        Minimap:SetMaskTexture(AkameUI.Media.SOLID)
-    else
-        Minimap:SetMaskTexture("Textures\\MinimapMask")
+    if not db.enabled or not db.buttonDrawerEnabled then
+        drawerBtn:Hide()
+        drawerPanel:Hide()
+        RestoreAddonButtons()
+        return
     end
 
-    -- Hide classic Blizzard circular clutter
-    local toHide = {
-        MinimapBorder,
-        MinimapBorderTop,
-        MinimapZoomIn,
-        MinimapZoomOut,
-        MiniMapWorldMapButton,
-        MinimapToggleButton,
-        MinimapNorthTag,
-        MinimapZoneTextButton,
-        GameTimeFrame,
-        TimeManagerClockButton,
-    }
-    for _, f in ipairs(toHide) do
-        if f then
-            f:Hide()
-            if f.SetAlpha then f:SetAlpha(0) end
+    wipe(collectedButtons)
+    local seen = {}
+    local function TryCollect(f)
+        if f and not seen[f] and IsAddonMinimapButton(f) and (f:IsShown() or savedButtonState[f]) then
+            seen[f] = true
+            table.insert(collectedButtons, f)
         end
     end
 
-    -- Crisp 1px obsidian border around the square minimap
-    if not Minimap._akameFrame then
-        local borderFrame = CreateFrame("Frame", nil, Minimap)
-        borderFrame:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -2, 2)
-        borderFrame:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 2, -2)
-        borderFrame:SetFrameLevel(math.max(1, Minimap:GetFrameLevel() - 1))
-        AkameUI:CreateBackdrop(borderFrame, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
-        Minimap._akameFrame = borderFrame
-    end
+    TryCollect(akameSelfBtn)
+    TryCollect(_G.AkameCoreMinimapBtn)
+    TryCollect(_G.AkameStoreMinimapBtn)
+    TryCollect(_G.AkameBugMinimapBtn)
 
-    -- Reposition MinimapCluster cleanly (only if user has no EditMode custom pos)
-    local savedPos = AkameUI.db.positions and AkameUI.db.positions["Minimap"]
-    if MinimapCluster and not InCombatLockdown() and not savedPos then
-        MinimapCluster:ClearAllPoints()
-        MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -14, -26)
-    end
-
-    -- Mouse wheel zoom
-    if db.wheelZoom then
-        Minimap:EnableMouseWheel(true)
-        Minimap:SetScript("OnMouseWheel", function(_, delta)
-            if delta > 0 then
-                Minimap_ZoomIn()
-            else
-                Minimap_ZoomOut()
+    for _, container in ipairs({ Minimap, MinimapCluster, MinimapBackdrop }) do
+        if container and container.GetChildren then
+            for i = 1, select("#", container:GetChildren()) do
+                TryCollect(select(i, container:GetChildren()))
             end
-        end)
-    else
-        Minimap:EnableMouseWheel(false)
+        end
     end
 
-    -- Build & toggle overlays
-    BuildMinimapOverlays()
+    table.sort(collectedButtons, function(a, b)
+        return (a:GetName() or "") < (b:GetName() or "")
+    end)
 
-    if MM.topBar then
-        if db.showZone then MM.topBar:Show() else MM.topBar:Hide() end
-    end
-    if MM.botBar then
-        if db.showClock or db.showCoords then MM.botBar:Show() else MM.botBar:Hide() end
-    end
-    if MM.akameBtn then
-        if db.showAkameButton then MM.akameBtn:Show() else MM.akameBtn:Hide() end
+    local bSize = db.drawerBtnSize or 26
+    local cols = math.max(2, db.drawerCols or 4)
+    local gap = 4
+    local pad = 6
+    local count = #collectedButtons
+    local actualCols = math.min(cols, math.max(1, count))
+    local rows = math.max(1, math.ceil(count / actualCols))
+
+    drawerPanel:SetSize(pad * 2 + actualCols * bSize + (actualCols - 1) * gap, pad * 2 + rows * bSize + (rows - 1) * gap)
+
+    for idx, btn in ipairs(collectedButtons) do
+        StripCircularRingAndSquareSkin(btn)
+        btn:SetParent(drawerPanel)
+        btn:SetFrameStrata("DIALOG")
+        btn:SetSize(bSize, bSize)
+        local col = (idx - 1) % actualCols
+        local row = math.floor((idx - 1) / actualCols)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", drawerPanel, "TOPLEFT", pad + col * (bSize + gap), -pad - row * (bSize + gap))
+        -- Anular scripts OnDragStart que intentan orbitar el minimapa redondo
+        btn:SetScript("OnDragStart", nil)
+        btn:SetScript("OnDragStop", nil)
+        btn:Show()
     end
 
-    UpdateZoneLabel()
+    drawerBtn.badge:SetText(tostring(count))
+    drawerBtn:Show()
+end
+
+function MM:Apply()
+    local db = AkameUI.db and AkameUI.db.minimap
+    if not db or not db.enabled or not holder then return end
+
+    local sz = db.size or 156
+    holder:SetSize(sz + 4, sz + 24)
+    holder.accent:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
+
+    -- Ocultar decoraciones circulares viejas de Blizzard y anclar Minimap dentro de holder
+    for _, name in ipairs({
+        "MinimapBorder", "MinimapBorderTop", "MinimapZoomIn", "MinimapZoomOut",
+        "MiniMapWorldMapButton", "MinimapZoneTextButton", "GameTimeFrame",
+        "MiniMapTrackingButtonBorder", "MiniMapMailBorder", "TimeManagerClockButton",
+    }) do
+        local f = _G[name]
+        if f then
+            if f.SetAlpha then f:SetAlpha(0) end
+            if f.Hide then f:Hide() end
+        end
+    end
+
+    if MinimapCluster then
+        MinimapCluster:EnableMouse(false)
+    end
+
+    Minimap:SetParent(holder)
+    Minimap:SetSize(sz, sz)
+    Minimap:ClearAllPoints()
+    Minimap:SetPoint("TOP", holder, "TOP", 0, -18)
+    Minimap:SetMaskTexture("Interface\\ChatFrame\\ChatFrameBackground")
+
+    if MiniMapMailFrame then
+        MiniMapMailFrame:SetParent(Minimap)
+        MiniMapMailFrame:ClearAllPoints()
+        MiniMapMailFrame:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", -2, -2)
+    end
+    if MiniMapLFGFrame then
+        MiniMapLFGFrame:SetParent(Minimap)
+        MiniMapLFGFrame:ClearAllPoints()
+        MiniMapLFGFrame:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", -2, 16)
+    end
+    if MiniMapBattlefieldFrame then
+        MiniMapBattlefieldFrame:SetParent(Minimap)
+        MiniMapBattlefieldFrame:ClearAllPoints()
+        MiniMapBattlefieldFrame:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", 2, 16)
+    end
+    if MiniMapInstanceDifficulty then
+        MiniMapInstanceDifficulty:SetParent(Minimap)
+        MiniMapInstanceDifficulty:ClearAllPoints()
+        MiniMapInstanceDifficulty:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 2, -2)
+    end
+
+    if db.showZone then zoneText:Show() else zoneText:Hide() end
+    if db.showClock then clockText:Show() else clockText:Hide() end
+    if db.showCoords then coordText:Show() else coordText:Hide() end
+
+    RefreshAddonDrawer()
 end
 
 function MM:Init()
-    self:Apply()
+    local db = AkameUI.db.minimap
+    local sz = db.size or 156
 
-    if not initialized then
-        initialized = true
-        local ev = CreateFrame("Frame")
-        ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-        ev:RegisterEvent("ZONE_CHANGED")
-        ev:RegisterEvent("ZONE_CHANGED_INDOORS")
-        ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-        ev:SetScript("OnEvent", function()
-            if AkameUI.db and AkameUI.db.minimap.enabled then
-                UpdateZoneLabel()
+    holder = CreateFrame("Frame", "AkameUI_MinimapHolder", UIParent)
+    holder:SetSize(sz + 4, sz + 24)
+    AkameUI:CreateBackdrop(holder, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+
+    local accent = AkameUI:CreateSolidTexture(holder, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
+    accent:SetPoint("TOPLEFT", 1, -1)
+    accent:SetPoint("TOPRIGHT", -1, -1)
+    accent:SetHeight(1)
+    holder.accent = accent
+
+    zoneText = holder:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(zoneText, 10, "OUTLINE", true)
+    zoneText:SetPoint("TOP", holder, "TOP", 0, -4)
+    zoneText:SetWidth(sz - 6)
+    zoneText:SetWordWrap(false)
+
+    clockText = holder:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(clockText, 9.5, "OUTLINE", false)
+    clockText:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 28, 3)
+
+    coordText = holder:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(coordText, 9.5, "OUTLINE", false)
+    coordText:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -5, 3)
+    coordText:SetTextColor(0.82, 0.84, 0.90)
+
+    -- Botón propio de AkameUI (entra automáticamente dentro del cajón agrupador)
+    akameSelfBtn = CreateFrame("Button", "AkameUI_MinimapButton", Minimap)
+    akameSelfBtn:SetSize(26, 26)
+    local selfIcon = akameSelfBtn:CreateTexture(nil, "ARTWORK")
+    selfIcon:SetAllPoints(akameSelfBtn)
+    selfIcon:SetTexture(AkameUI.Media.LOGO_ICON)
+    akameSelfBtn.icon = selfIcon
+    akameSelfBtn:RegisterForClicks("AnyUp")
+    akameSelfBtn:SetScript("OnClick", function(_, button)
+        if IsShiftKeyDown() and AkameUI.ToggleClickToEdit then
+            AkameUI:ToggleClickToEdit()
+        elseif button == "RightButton" and AkameUI.ToggleEditMode then
+            AkameUI:ToggleEditMode()
+        elseif AkameUI.ToggleOptions then
+            AkameUI:ToggleOptions()
+        end
+    end)
+    akameSelfBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Akame|r|cffffffffUI|r v" .. AkameUI.Version)
+        GameTooltip:AddLine("Clic Izq: Abrir Opciones (/eui)", 0.85, 0.85, 0.9)
+        GameTooltip:AddLine("Clic Der: Mover Interfaz (/unlock)", 0.85, 0.85, 0.9)
+        GameTooltip:AddLine("Shift+Clic: Editar al Clic (/euiedit)", 0.85, 0.85, 0.9)
+        GameTooltip:Show()
+    end)
+    akameSelfBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Botón Único Agrupador de Addons del Minimapa (acorde al diseño cuadrado del mapa)
+    drawerBtn = CreateFrame("Button", "AkameUI_MinimapDrawerBtn", holder)
+    drawerBtn:SetSize(22, 16)
+    drawerBtn:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 2, 2)
+    AkameUI:CreateBackdrop(drawerBtn, AkameUI.Colors.panelLight, AkameUI.Colors.accent, 1)
+
+    local dBadge = drawerBtn:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(dBadge, 9.5, "OUTLINE", true)
+    dBadge:SetPoint("CENTER", 0, 0)
+    dBadge:SetText("0")
+    drawerBtn.badge = dBadge
+
+    drawerPanel = CreateFrame("Frame", "AkameUI_MinimapDrawerPanel", holder)
+    drawerPanel:SetPoint("BOTTOMRIGHT", holder, "BOTTOMLEFT", -4, 0)
+    drawerPanel:SetFrameStrata("DIALOG")
+    AkameUI:CreateBackdrop(drawerPanel, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+    drawerPanel:Hide()
+
+    drawerBtn:SetScript("OnClick", function()
+        RefreshAddonDrawer()
+        if drawerPanel:IsShown() then
+            drawerPanel:Hide()
+        else
+            drawerPanel:Show()
+        end
+    end)
+    drawerBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Cajon de Addons|r")
+        GameTooltip:AddLine("Clic para desplegar los botones del minimapa agrupados.", 0.8, 0.82, 0.88)
+        GameTooltip:Show()
+    end)
+    drawerBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Zoom con rueda + menú de rastreo con clic derecho
+    Minimap:EnableMouseWheel(true)
+    Minimap:SetScript("OnMouseWheel", function(_, delta)
+        if delta > 0 then Minimap_ZoomIn() else Minimap_ZoomOut() end
+    end)
+    Minimap:HookScript("OnMouseUp", function(_, button)
+        if button == "RightButton" and MiniMapTrackingDropDown then
+            ToggleDropDownMenu(1, nil, MiniMapTrackingDropDown, "cursor", 0, 0)
+        elseif button == "MiddleButton" and GameTimeFrame then
+            GameTimeFrame:Click()
+        end
+    end)
+
+    AkameUI:RegisterMover({
+        key = "Minimap",
+        label = "Minimapa",
+        frame = holder,
+        width = sz + 4,
+        height = sz + 24,
+        defaultPoint = "TOPRIGHT",
+        defaultX = -14,
+        defaultY = -14,
+        tab = "minimap",
+    })
+
+    local acc = 0
+    local rescanAcc = 0
+    holder:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        rescanAcc = rescanAcc + elapsed
+        if acc >= 0.40 then
+            acc = 0
+            clockText:SetText(date("%H:%M"))
+            local px, py = GetPlayerMapPosition("player")
+            if px and py and (px > 0 or py > 0) then
+                coordText:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
+            else
+                coordText:SetText("")
             end
-        end)
+        end
+        -- Re-escanear cada 2.5s por si algún addon tardío creó botón en el minimapa
+        if rescanAcc >= 2.5 then
+            rescanAcc = 0
+            if AkameUI.db.minimap.buttonDrawerEnabled then
+                RefreshAddonDrawer()
+            end
+        end
+    end)
+
+    local function UpdateZoneBanner()
+        local z = GetMinimapZoneText() or GetRealZoneText() or ""
+        zoneText:SetText(z)
+        local pvp = GetZonePVPInfo()
+        if pvp == "sanctuary" then
+            zoneText:SetTextColor(0.42, 0.82, 1.0)
+        elseif pvp == "friendly" then
+            zoneText:SetTextColor(0.20, 0.90, 0.42)
+        elseif pvp == "hostile" or pvp == "combat" then
+            zoneText:SetTextColor(0.95, 0.25, 0.25)
+        elseif pvp == "contested" then
+            zoneText:SetTextColor(1.0, 0.72, 0.15)
+        else
+            zoneText:SetTextColor(0.95, 0.95, 0.97)
+        end
     end
+
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    ev:RegisterEvent("ZONE_CHANGED")
+    ev:RegisterEvent("ZONE_CHANGED_INDOORS")
+    ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+    ev:SetScript("OnEvent", function(_, event)
+        UpdateZoneBanner()
+        if event == "PLAYER_ENTERING_WORLD" then
+            MM:Apply()
+        end
+    end)
+
+    self:Apply()
+    UpdateZoneBanner()
 end
 
 AkameUI:RegisterModule("Minimap", MM)

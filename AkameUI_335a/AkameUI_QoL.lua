@@ -1,171 +1,394 @@
 -------------------------------------------------------------------------------
--- AkameUI_QoL.lua
--- Quality of Life suite for WoW 3.3.5a (Interface 30300):
---   1. Auto-sell grey (poor quality == 0) items at merchants (MERCHANT_SHOW).
---   2. Auto-repair armor at repair merchants (CanMerchantRepair).
---   3. Clean chat frames (hides side scroll/menu buttons + mouse wheel scroll).
+-- AkameUI_QoL.lua (v3.0.0 - Ellesmere Forever Essentials, Tooltips & Wizard)
+-- Tooltips Obsidiana (IDs, iLvl, Hermandad, Objetivo), Quest Tracker movible,
+-- Anillo de Cursor + GCD, Auto-Reparar, Auto-Vender Grises, Auto-Loot Rapido,
+-- Coordenadas/Fade de Mapa Mundial y Asistente de Configuracion Inicial.
 -------------------------------------------------------------------------------
 
 local AkameUI = _G.AkameUI
 if not AkameUI then return end
 
 local QOL = {}
-local initialized = false
+local tooltipAnchor, questHolder, cursorFrame, wizardFrame, mapCoordFS
 
 -------------------------------------------------------------------------------
--- Auto-Sell Grey Items (quality == 0)
+-- 1. Enhanced Obsidian Tooltips
 -------------------------------------------------------------------------------
-local function AutoSellGreyItems()
-    local db = AkameUI.db and AkameUI.db.qol
-    if not db or not db.enabled or not db.autoSellGrey then return end
+local function HookTooltips()
+    if GameTooltip._akameHooked then return end
+    GameTooltip._akameHooked = true
 
-    local totalCopper = 0
-    local itemsSold = 0
+    hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip, parent)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled or not db.skinTooltips then return end
+        if db.tooltipCursor then
+            tooltip:SetOwner(parent, "ANCHOR_CURSOR")
+        elseif tooltipAnchor then
+            tooltip:SetOwner(parent, "ANCHOR_NONE")
+            tooltip:ClearAllPoints()
+            tooltip:SetPoint("BOTTOMRIGHT", tooltipAnchor, "BOTTOMRIGHT", 0, 0)
+        end
+    end)
 
-    for bag = 0, 4 do
-        local numSlots = GetContainerNumSlots(bag)
-        if numSlots and numSlots > 0 then
-            for slot = 1, numSlots do
-                local link = GetContainerItemLink(bag, slot)
-                if link then
-                    local _, _, quality, _, _, _, _, _, _, _, sellPrice = GetItemInfo(link)
-                    if quality == 0 and sellPrice and sellPrice > 0 then
-                        local _, count = GetContainerItemInfo(bag, slot)
-                        count = count or 1
-                        UseContainerItem(bag, slot)
-                        totalCopper = totalCopper + (sellPrice * count)
-                        itemsSold = itemsSold + count
-                    end
-                end
+    local function StyleTip(tip)
+        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinTooltips) then return end
+        AkameUI:CreateBackdrop(tip, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+    end
+
+    for _, t in ipairs({ GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }) do
+        if t then t:HookScript("OnShow", StyleTip) end
+    end
+
+    if GameTooltipStatusBar then
+        GameTooltipStatusBar:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+        GameTooltipStatusBar:SetHeight(6)
+        GameTooltipStatusBar:ClearAllPoints()
+        GameTooltipStatusBar:SetPoint("TOPLEFT", GameTooltip, "BOTTOMLEFT", 1, -1)
+        GameTooltipStatusBar:SetPoint("TOPRIGHT", GameTooltip, "BOTTOMRIGHT", -1, -1)
+        local bg = AkameUI:CreateSolidTexture(GameTooltipStatusBar, "BACKGROUND", 0.04, 0.04, 0.06, 0.95)
+        bg:SetAllPoints(GameTooltipStatusBar)
+    end
+
+    GameTooltip:HookScript("OnTooltipSetUnit", function(self)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled or not db.skinTooltips then return end
+        local _, unit = self:GetUnit()
+        if not unit or not UnitExists(unit) then return end
+
+        local r, g, b = AkameUI:GetUnitColor(unit)
+        self:SetBackdropBorderColor(r, g, b, 1)
+        if GameTooltipStatusBar then GameTooltipStatusBar:SetStatusBarColor(r, g, b) end
+
+        if UnitIsPlayer(unit) then
+            local gName, gRank = GetGuildInfo(unit)
+            if gName then
+                self:AddLine(string.format("<%s> (%s)", gName, gRank or ""), 0.22, 0.74, 0.97)
             end
         end
-    end
 
-    if itemsSold > 0 then
-        AkameUI:Print("Vendidos " .. itemsSold .. " objeto(s) gris(es) por " .. AkameUI:FormatMoney(totalCopper) .. ".")
-    end
+        if db.tooltipShowToT and UnitExists(unit .. "target") then
+            local tr, tg, tb = AkameUI:GetUnitColor(unit .. "target")
+            self:AddDoubleLine("Objetivo:", UnitName(unit .. "target") or "", 0.65, 0.68, 0.75, tr, tg, tb)
+        end
+    end)
+
+    GameTooltip:HookScript("OnTooltipSetItem", function(self)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled then return end
+        local _, link = self:GetItem()
+        if not link then return end
+        local _, _, rarity, ilvl = GetItemInfo(link)
+        if db.skinTooltips and rarity and ITEM_QUALITY_COLORS[rarity] then
+            local qc = ITEM_QUALITY_COLORS[rarity]
+            self:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
+        end
+        if db.tooltipShowIDs then
+            local id = link:match("item:(%d+)")
+            if id then
+                self:AddDoubleLine("Item ID: #" .. id, (ilvl and ilvl > 1) and ("iLvl " .. ilvl) or "", 0.55, 0.58, 0.65, 0.96, 0.76, 0.18)
+            end
+        end
+    end)
+
+    GameTooltip:HookScript("OnTooltipSetSpell", function(self)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled or not db.tooltipShowIDs then return end
+        local _, _, id = self:GetSpell()
+        if id then
+            self:AddLine("Spell ID: #" .. tostring(id), 0.55, 0.58, 0.65)
+        end
+    end)
 end
 
 -------------------------------------------------------------------------------
--- Auto-Repair Armor
+-- 2. Movable Skinned Quest Tracker (WatchFrame)
 -------------------------------------------------------------------------------
-local function AutoRepairArmor()
-    local db = AkameUI.db and AkameUI.db.qol
-    if not db or not db.enabled or not db.autoRepair then return end
-    if not CanMerchantRepair() then return end
+local function SetupQuestTracker()
+    if questHolder or not WatchFrame then return end
+    questHolder = CreateFrame("Frame", "AkameUI_QuestTrackerHolder", UIParent)
+    questHolder:SetSize(235, 36)
 
-    local cost, canRepair = GetRepairAllCost()
-    if not canRepair or not cost or cost <= 0 then return end
+    local hdr = CreateFrame("Frame", nil, questHolder)
+    hdr:SetSize(235, 20)
+    hdr:SetPoint("TOP", questHolder, "TOP", 0, 0)
+    AkameUI:CreateBackdrop(hdr, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
 
-    if db.useGuildRepair and IsInGuild() and CanGuildBankRepair() then
-        local guildMoney = GetGuildBankWithdrawMoney() or 0
-        if guildMoney == -1 or guildMoney >= cost then
-            RepairAllItems(1)
-            AkameUI:Print("Armadura reparada (banco de hermandad) por " .. AkameUI:FormatMoney(cost) .. ".")
+    local acc = AkameUI:CreateSolidTexture(hdr, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.9)
+    acc:SetPoint("TOPLEFT", 1, -1)
+    acc:SetPoint("TOPRIGHT", -1, -1)
+    acc:SetHeight(1)
+
+    local title = hdr:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(title, 10, "OUTLINE", true)
+    title:SetPoint("LEFT", 8, 0)
+    title:SetText("MISIONES Y OBJETIVOS")
+
+    AkameUI:RegisterMover({
+        key = "QuestTracker",
+        label = "Seguimiento Misiones",
+        frame = questHolder,
+        width = 235,
+        height = 120,
+        defaultPoint = "TOPRIGHT",
+        defaultX = -20,
+        defaultY = -215,
+        tab = "qol",
+    })
+
+    local function ReanchorWatchFrame()
+        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
+        if InCombatLockdown() then return end
+        WatchFrame:SetMovable(true)
+        if WatchFrame.SetUserPlaced then pcall(WatchFrame.SetUserPlaced, WatchFrame, true) end
+        WatchFrame:ClearAllPoints()
+        WatchFrame:SetPoint("TOP", hdr, "BOTTOM", 0, -4)
+        WatchFrame:SetHeight(420)
+    end
+
+    if UIParent_ManageFramePositions then
+        hooksecurefunc("UIParent_ManageFramePositions", ReanchorWatchFrame)
+    end
+    ReanchorWatchFrame()
+end
+
+-------------------------------------------------------------------------------
+-- 3. Ellesmere Cursor Ring + GCD
+-------------------------------------------------------------------------------
+local function SetupCursorRing()
+    if cursorFrame then return end
+    cursorFrame = CreateFrame("Frame", "AkameUI_CursorRing", UIParent)
+    cursorFrame:SetFrameStrata("TOOLTIP")
+    cursorFrame:SetSize(36, 36)
+
+    local tex = cursorFrame:CreateTexture(nil, "OVERLAY")
+    tex:SetAllPoints(cursorFrame)
+    tex:SetTexture(AkameUI.Media.CURSOR_RING)
+    cursorFrame.tex = tex
+
+    cursorFrame:SetScript("OnUpdate", function(self)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled or not db.cursorRingEnabled then
+            self:Hide()
             return
         end
-    end
+        local x, y = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale()
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
 
-    if GetMoney() >= cost then
-        RepairAllItems(0)
-        AkameUI:Print("Armadura reparada por " .. AkameUI:FormatMoney(cost) .. ".")
-    else
-        AkameUI:Print("|cffff5555Oro insuficiente|r para reparar (" .. AkameUI:FormatMoney(cost) .. ").")
-    end
-end
-
--------------------------------------------------------------------------------
--- Clean Chat Frames (hide annoying side buttons + enable mouse wheel scroll)
--------------------------------------------------------------------------------
-local function HideChatButton(btn)
-    if not btn then return end
-    btn:Hide()
-    btn:SetAlpha(0)
-    if not btn._akameHooked then
-        btn._akameHooked = true
-        btn:SetScript("OnShow", function(self)
-            if AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.enabled and AkameUI.db.qol.cleanChat then
-                self:Hide()
-            end
-        end)
-    end
-end
-
-local function CleanChatFrames()
-    local db = AkameUI.db and AkameUI.db.qol
-    if not db or not db.enabled or not db.cleanChat then return end
-
-    HideChatButton(ChatFrameMenuButton)
-    HideChatButton(FriendsMicroButton)
-
-    local maxChat = NUM_CHAT_WINDOWS or 7
-    for i = 1, maxChat do
-        local cf = _G["ChatFrame" .. i]
-        if cf then
-            HideChatButton(_G["ChatFrame" .. i .. "ButtonFrameUpButton"])
-            HideChatButton(_G["ChatFrame" .. i .. "ButtonFrameDownButton"])
-            HideChatButton(_G["ChatFrame" .. i .. "ButtonFrameBottomButton"])
-            HideChatButton(_G["ChatFrame" .. i .. "UpButton"])
-            HideChatButton(_G["ChatFrame" .. i .. "DownButton"])
-            HideChatButton(_G["ChatFrame" .. i .. "BottomButton"])
-
-            local btnFrame = _G["ChatFrame" .. i .. "ButtonFrame"]
-            if btnFrame then
-                HideChatButton(btnFrame)
-            end
-
-            -- Enable smooth mouse wheel scrolling (Shift = top/bottom)
-            cf:EnableMouseWheel(true)
-            if not cf._akameWheelHooked then
-                cf._akameWheelHooked = true
-                cf:SetScript("OnMouseWheel", function(self, delta)
-                    if delta > 0 then
-                        if IsShiftKeyDown() then
-                            self:ScrollToTop()
-                        else
-                            self:ScrollUp()
-                        end
-                    elseif delta < 0 then
-                        if IsShiftKeyDown() then
-                            self:ScrollToBottom()
-                        else
-                            self:ScrollDown()
-                        end
-                    end
-                end)
+        local sz = db.cursorRingSize or 36
+        if db.cursorRingGCD then
+            local gs, gd = GetSpellCooldown(61304)
+            if gs and gs > 0 and gd and gd > 0 and gd <= 1.6 and (gs + gd) > GetTime() then
+                self.tex:SetVertexColor(1, 0.85, 0.20, 0.95)
+                self:SetSize(sz * 1.18, sz * 1.18)
+                return
             end
         end
-    end
+        self.tex:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.78)
+        self:SetSize(sz, sz)
+    end)
 end
 
 -------------------------------------------------------------------------------
--- Module Apply & Init
+-- 4. Ellesmere First-Run Setup Wizard (Asistente Rápido)
+-------------------------------------------------------------------------------
+function AkameUI:ShowSetupWizard()
+    if wizardFrame then
+        wizardFrame:Show()
+        return
+    end
+
+    local w = CreateFrame("Frame", "AkameUI_SetupWizard", UIParent)
+    w:SetSize(500, 310)
+    w:SetPoint("CENTER")
+    w:SetFrameStrata("FULLSCREEN_DIALOG")
+    self:CreateBackdrop(w, self.Colors.bg, self.Colors.accent, 1)
+    table.insert(UISpecialFrames, "AkameUI_SetupWizard")
+
+    local logo = w:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(160, 40)
+    logo:SetPoint("TOP", 0, -14)
+    logo:SetTexture(self.Media.LOGO_FULL)
+
+    local sub = w:CreateFontString(nil, "OVERLAY")
+    self:SetFont(sub, 11, "OUTLINE", true)
+    sub:SetPoint("TOP", logo, "BOTTOM", 0, -6)
+    sub:SetText("Asistente Rapido EllesmereUI Suite v" .. self.Version .. " (WotLK 3.3.5a)")
+
+    -- 1. Selección de Tema
+    local tLbl = w:CreateFontString(nil, "OVERLAY")
+    self:SetFont(tLbl, 10.5, "", true)
+    tLbl:SetPoint("TOPLEFT", 24, -92)
+    tLbl:SetText("1. Elige tu paleta de color:")
+
+    local themeKeys = {
+        { k = "crimson", l = "Akame Carmesi" },
+        { k = "emerald", l = "Ellesmere" },
+        { k = "cyan",    l = "Escarcha" },
+        { k = "gold",    l = "Luz Sagrada" },
+    }
+    for i, item in ipairs(themeKeys) do
+        local btn = CreateFrame("Button", nil, w)
+        btn:SetSize(106, 26)
+        btn:SetPoint("TOPLEFT", 24 + (i - 1) * 114, -112)
+        local th = self.Themes[item.k]
+        self:CreateBackdrop(btn, self.Colors.panel, th.accent, 1)
+        local fs = btn:CreateFontString(nil, "OVERLAY")
+        self:SetFont(fs, 10, "", true)
+        fs:SetPoint("CENTER", 0, 0)
+        fs:SetText(item.l)
+        btn:SetScript("OnClick", function()
+            self.db.general.theme = item.k
+            self:ApplyAll()
+        end)
+    end
+
+    -- 2. Selección de Diseño por Rol
+    local lLbl = w:CreateFontString(nil, "OVERLAY")
+    self:SetFont(lLbl, 10.5, "", true)
+    lLbl:SetPoint("TOPLEFT", 24, -156)
+    lLbl:SetText("2. Elige disposicion de marcos por rol:")
+
+    local layouts = {
+        { k = "dps",     l = "DPS / Tanque (Estandar)" },
+        { k = "healer",  l = "Sanador (Grupo Centrado)" },
+        { k = "compact", l = "Compacto Minimalista" },
+    }
+    for i, item in ipairs(layouts) do
+        local btn = CreateFrame("Button", nil, w)
+        btn:SetSize(145, 26)
+        btn:SetPoint("TOPLEFT", 24 + (i - 1) * 153, -176)
+        self:CreateBackdrop(btn, self.Colors.panelLight, self.Colors.border, 1)
+        local fs = btn:CreateFontString(nil, "OVERLAY")
+        self:SetFont(fs, 9.5, "", true)
+        fs:SetPoint("CENTER", 0, 0)
+        fs:SetText(item.l)
+        btn:SetScript("OnClick", function()
+            self:ApplyLayoutPreset(item.k)
+        end)
+    end
+
+    local finishBtn = CreateFrame("Button", nil, w)
+    finishBtn:SetSize(210, 30)
+    finishBtn:SetPoint("BOTTOM", 0, 18)
+    self:CreateBackdrop(finishBtn, self.Colors.accent, self.Colors.accentHover, 1)
+    local ffs = finishBtn:CreateFontString(nil, "OVERLAY")
+    self:SetFont(ffs, 11, "OUTLINE", true)
+    ffs:SetPoint("CENTER", 0, 0)
+    ffs:SetText("Finalizar y Jugar")
+    finishBtn:SetScript("OnClick", function()
+        self.db.general.setupDone = true
+        w:Hide()
+    end)
+
+    wizardFrame = w
+end
+
+-------------------------------------------------------------------------------
+-- 5. Apply & Init (Automation: Repair, Sell Grays, Fast Loot & WorldMap)
 -------------------------------------------------------------------------------
 function QOL:Apply()
-    if not AkameUI.db or not AkameUI.db.qol then return end
-    if AkameUI.db.qol.enabled and AkameUI.db.qol.cleanChat then
-        CleanChatFrames()
+    local db = AkameUI.db.qol
+    if questHolder then
+        if db.enabled and db.skinQuestTracker then questHolder:Show() else questHolder:Hide() end
+    end
+    if cursorFrame then
+        if db.enabled and db.cursorRingEnabled then cursorFrame:Show() else cursorFrame:Hide() end
     end
 end
 
 function QOL:Init()
-    self:Apply()
+    tooltipAnchor = CreateFrame("Frame", "AkameUI_TooltipAnchor", UIParent)
+    tooltipAnchor:SetSize(140, 36)
+    AkameUI:RegisterMover({
+        key = "Tooltip",
+        label = "Ancla de Tooltips",
+        frame = tooltipAnchor,
+        width = 140,
+        height = 36,
+        defaultPoint = "BOTTOMRIGHT",
+        defaultX = -16,
+        defaultY = 230,
+        tab = "qol",
+    })
 
-    if not initialized then
-        initialized = true
-        local ev = CreateFrame("Frame")
-        ev:RegisterEvent("MERCHANT_SHOW")
-        ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-        ev:SetScript("OnEvent", function(_, event)
-            if not AkameUI.db or not AkameUI.db.qol or not AkameUI.db.qol.enabled then return end
-            if event == "MERCHANT_SHOW" then
-                AutoSellGreyItems()
-                AutoRepairArmor()
-            elseif event == "PLAYER_ENTERING_WORLD" then
-                CleanChatFrames()
+    HookTooltips()
+    SetupQuestTracker()
+    SetupCursorRing()
+
+    -- Coordenadas y Fade al caminar en el Mapa Mundial
+    if WorldMapFrame then
+        mapCoordFS = WorldMapFrame:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(mapCoordFS, 12, "OUTLINE", true)
+        mapCoordFS:SetPoint("BOTTOM", WorldMapFrame, "BOTTOM", 0, 10)
+        WorldMapFrame:HookScript("OnUpdate", function(self)
+            local db = AkameUI.db and AkameUI.db.qol
+            if not db or not db.enabled then return end
+            if db.mapFadeMoving then
+                local moving = (GetUnitSpeed("player") or 0) > 0
+                self:SetAlpha(moving and 0.55 or 1.0)
+            end
+            if db.mapCoords and mapCoordFS then
+                local px, py = GetPlayerMapPosition("player")
+                if px and py and (px > 0 or py > 0) then
+                    mapCoordFS:SetText(string.format("Jugador: %.1f, %.1f", px * 100, py * 100))
+                else
+                    mapCoordFS:SetText("")
+                end
             end
         end)
     end
+
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("MERCHANT_SHOW")
+    ev:RegisterEvent("LOOT_OPENED")
+    ev:SetScript("OnEvent", function(_, event)
+        local db = AkameUI.db and AkameUI.db.qol
+        if not db or not db.enabled then return end
+
+        if event == "MERCHANT_SHOW" then
+            if db.autoSellGrays then
+                local gained = 0
+                for b = 0, 4 do
+                    for s = 1, (GetContainerNumSlots(b) or 0) do
+                        local link = GetContainerItemLink(b, s)
+                        if link then
+                            local _, _, rarity, _, _, _, _, _, _, _, vendorPrice = GetItemInfo(link)
+                            if rarity == 0 and vendorPrice and vendorPrice > 0 then
+                                local _, count = GetContainerItemInfo(b, s)
+                                gained = gained + vendorPrice * (count or 1)
+                                UseContainerItem(b, s)
+                            end
+                        end
+                    end
+                end
+                if gained > 0 then
+                    AkameUI:Print(string.format("Chatarra vendida por |cffffd700%dg %ds|r.", math.floor(gained / 10000), math.floor((gained % 10000) / 100)))
+                end
+            end
+            if db.autoRepair and CanMerchantRepair() then
+                local cost, canRepair = GetRepairAllCost()
+                if canRepair and cost and cost > 0 then
+                    if db.guildRepair and CanGuildBankRepair and CanGuildBankRepair() then
+                        RepairAllItems(1)
+                        AkameUI:Print("Equipo reparado con fondos de Hermandad.")
+                    elseif (GetMoney() or 0) >= cost then
+                        RepairAllItems()
+                        AkameUI:Print(string.format("Equipo reparado por |cffffd700%dg %ds|r.", math.floor(cost / 10000), math.floor((cost % 10000) / 100)))
+                    end
+                end
+            end
+        elseif event == "LOOT_OPENED" and db.fastLoot then
+            if GetCVarBool("autoLootDefault") ~= IsModifiedClick("AUTOLOOTTOGGLE") then
+                for i = GetNumLootItems(), 1, -1 do
+                    LootSlot(i)
+                end
+            end
+        end
+    end)
+
+    self:Apply()
 end
 
 AkameUI:RegisterModule("QoL", QOL)
