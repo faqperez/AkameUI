@@ -385,52 +385,54 @@ function BG:Apply()
     end
 end
 
+local function InstallBagHooks()
+    if hooksInstalled then return end
+    hooksInstalled = true
+    local origToggleAll = ToggleAllBags
+    _G.ToggleAllBags = function()
+        if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
+            BG:ToggleBags()
+        elseif origToggleAll then
+            origToggleAll()
+        end
+    end
+    local origOpenAll = OpenAllBags
+    _G.OpenAllBags = function(force)
+        if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
+            if not bagFrame:IsShown() then BG:ToggleBags() end
+        elseif origOpenAll then
+            origOpenAll(force)
+        end
+    end
+    local origCloseAll = CloseAllBags
+    _G.CloseAllBags = function()
+        if bagFrame and bagFrame:IsShown() then bagFrame:Hide() end
+        if origCloseAll then origCloseAll() end
+    end
+    local origBackpack = ToggleBackpack
+    _G.ToggleBackpack = function()
+        if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
+            BG:ToggleBags()
+        elseif origBackpack then
+            origBackpack()
+        end
+    end
+    local origToggleBag = ToggleBag
+    _G.ToggleBag = function(id)
+        if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
+            BG:ToggleBags()
+        elseif origToggleBag then
+            origToggleBag(id)
+        end
+    end
+end
+
 function BG:Init()
     bagFrame  = CreateContainerWindow("AkameUI_BagFrame", "|cff" .. AkameUI.Colors.accentHex .. "AKAME|r INVENTARIO", false)
     bankFrame = CreateContainerWindow("AkameUI_BankFrame", "|cff" .. AkameUI.Colors.accentHex .. "AKAME|r BANCO", true)
 
-    if not hooksInstalled then
-        hooksInstalled = true
-        local origToggleAll = ToggleAllBags
-        _G.ToggleAllBags = function()
-            if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
-                BG:ToggleBags()
-            elseif origToggleAll then
-                origToggleAll()
-            end
-        end
-        local origOpenAll = OpenAllBags
-        _G.OpenAllBags = function(force)
-            if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
-                if not bagFrame:IsShown() then BG:ToggleBags() end
-            elseif origOpenAll then
-                origOpenAll(force)
-            end
-        end
-        local origCloseAll = CloseAllBags
-        _G.CloseAllBags = function()
-            if bagFrame and bagFrame:IsShown() then bagFrame:Hide() end
-            if origCloseAll then origCloseAll() end
-        end
-        local origBackpack = ToggleBackpack
-        _G.ToggleBackpack = function()
-            if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
-                BG:ToggleBags()
-            elseif origBackpack then
-                origBackpack()
-            end
-        end
-        local origToggleBag = ToggleBag
-        _G.ToggleBag = function(id)
-            if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled then
-                BG:ToggleBags()
-            elseif origToggleBag then
-                origToggleBag(id)
-            end
-        end
-    end
-
     local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_LOGIN")
     ev:RegisterEvent("BAG_UPDATE")
     ev:RegisterEvent("BAG_UPDATE_COOLDOWN")
     ev:RegisterEvent("ITEM_LOCK_CHANGED")
@@ -438,7 +440,13 @@ function BG:Init()
     ev:RegisterEvent("BANKFRAME_OPENED")
     ev:RegisterEvent("BANKFRAME_CLOSED")
     ev:SetScript("OnEvent", function(_, event)
-        if event == "PLAYER_MONEY" then
+        if event == "PLAYER_LOGIN" then
+            InstallBagHooks()
+            if AkameUI.db and AkameUI.db.bags and AkameUI.db.bags.enabled and IsAddOnLoaded and IsAddOnLoaded("Bagnon") then
+                pcall(DisableAddOn, "Bagnon")
+            end
+            return
+        elseif event == "PLAYER_MONEY" then
             local realm = GetRealmName() or "Akame"
             local pname = UnitName("player")
             if pname and AkameUI.db then

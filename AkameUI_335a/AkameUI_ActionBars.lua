@@ -71,7 +71,7 @@ local function AttachCooldownTimer(cd)
         acc = acc + elapsed
         if acc < 0.10 then return end
         acc = 0
-        if not (AkameUI.db and AkameUI.db.actionbars and AkameUI.db.actionbars.cooldownText) then
+        if not (AkameUI.db and AkameUI.db.actionbars and AkameUI.db.actionbars.cooldownText) or (IsAddOnLoaded and IsAddOnLoaded("OmniCC")) then
             self._akameFS:SetText("")
             return
         end

@@ -437,8 +437,20 @@ function NP:Init()
         end
     end)
 
+    scanner:RegisterEvent("PLAYER_LOGIN")
     scanner:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-    scanner:SetScript("OnEvent", function(_, _, _, subEvent, _, srcName, srcFlags, _, _, _, _, spellName)
+    scanner:SetScript("OnEvent", function(_, event, _, subEvent, _, srcName, srcFlags, _, _, _, _, spellName)
+        if event == "PLAYER_LOGIN" then
+            if AkameUI.db and AkameUI.db.nameplates and AkameUI.db.nameplates.enabled and IsAddOnLoaded and IsAddOnLoaded("TidyPlates") then
+                if _G.TidyPlatesCore and _G.TidyPlatesCore.SetScript then
+                    _G.TidyPlatesCore:SetScript("OnUpdate", nil)
+                    _G.TidyPlatesCore:UnregisterAllEvents()
+                end
+                pcall(DisableAddOn, "TidyPlates")
+                pcall(DisableAddOn, "TidyPlates_ThreatPlates")
+            end
+            return
+        end
         if not srcName then return end
         if subEvent == "SPELL_CAST_START" and spellName then
             knownCasterNames[srcName] = true
