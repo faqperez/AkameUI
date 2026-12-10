@@ -61,7 +61,7 @@ local function BuildCatalogSchemas()
                   { k = "custom",  l = "Color Propio" },
               }
             },
-            { type = "color", label = "Color de Acento Personalizado (cuando eliges Color Propio)", color = db.general.customAccent, onChange = function() db.general.theme = "custom"; AkameUI:ApplyAll(); RenderPage() end },
+            { type = "color", label = "Color de Acento Personalizado (cuando eliges Color Propio)", color = db.general.customAccent, onChange = function() db.general.theme = "custom"; AkameUI:ApplyAll() end },
             { type = "choices", label = "Textura de Barras de Estado", get = function() return db.general.barTexture end, set = function(v) db.general.barTexture = v; AkameUI:ApplyAll() end,
               options = { { k = "flat", l = "Plana (Ellesmere Flat)" }, { k = "gradient", l = "Degradado Suave" } }
             },
@@ -597,6 +597,7 @@ local function CreateOptionsDashboard()
     topAccent:SetPoint("TOPLEFT", 1, -1)
     topAccent:SetPoint("TOPRIGHT", -1, -1)
     topAccent:SetHeight(2)
+    f.topAccent = topAccent
 
     -- Header superior
     local logo = f:CreateTexture(nil, "ARTWORK")
@@ -713,8 +714,9 @@ function AkameUI:ToggleOptions()
 end
 
 function OPT:Apply()
-    if mainWin and mainWin:IsShown() then
-        RenderPage()
+    -- No llamar RenderPage() aqui durante ApplyAll(), o destruiria sliders/colorpickers mientras el usuario los arrastra.
+    if mainWin and mainWin.topAccent then
+        mainWin.topAccent:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
     end
 end
 

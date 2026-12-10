@@ -626,14 +626,21 @@ local function SerializeVal(v)
     if t == "number" then
         return tostring(math.floor(v * 1000 + 0.5) / 1000)
     elseif t == "boolean" then
-        return v and "1" or "0"
+        return v and "true" or "false"
     elseif t == "string" then
         return string.format("%q", v:gsub("|", ""))
     elseif t == "table" then
         local parts = {}
         for k, sub in pairs(v) do
             if k ~= "goldLedger" then
-                local ks = type(k) == "number" and ("[" .. k .. "]") or tostring(k)
+                local ks
+                if type(k) == "number" then
+                    ks = "[" .. k .. "]"
+                elseif type(k) == "string" and k:match("^[%a_][%w_]*$") then
+                    ks = k
+                else
+                    ks = string.format("[%q]", tostring(k))
+                end
                 table.insert(parts, ks .. "=" .. SerializeVal(sub))
             end
         end

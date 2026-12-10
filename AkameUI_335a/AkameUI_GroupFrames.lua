@@ -229,9 +229,10 @@ local function UpdateMemberButton(b, mockData)
         b.debuffTex:Hide()
     end
 
-    local inRange = UnitInRange(u)
-    if inRange == false or inRange == nil and not UnitIsUnit(u, "player") and UnitIsConnected(u) then
-        b:SetAlpha(inRange == false and (db.rangeAlpha or 0.42) or 1.0)
+    local inRange, checkedRange = UnitInRange(u)
+    local outOfRange = (inRange == false) or (not inRange and checkedRange and checkedRange ~= 0)
+    if not UnitIsUnit(u, "player") and UnitIsConnected(u) and outOfRange then
+        b:SetAlpha(db.rangeAlpha or 0.42)
     else
         b:SetAlpha(1.0)
     end
@@ -343,12 +344,25 @@ function GF:Init()
     }) do
         ev:RegisterEvent(e)
     end
-    ev:SetScript("OnEvent", function(_, event)
+    ev:SetScript("OnEvent", function(_, event, unit)
         if event == "PLAYER_ENTERING_WORLD" or event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
             GF:Apply()
+        elseif unit and not unlockPreview and not (AkameUI.db.groupframes and AkameUI.db.groupframes.previewMode) then
+            local rIdx = unit:match("^raid(%d+)$")
+            if rIdx then
+                local rb = raidButtons[tonumber(rIdx)]
+                if rb and rb:IsShown() then UpdateMemberButton(rb, nil) end
+            else
+                local pIdx = unit:match("^party(%d)$")
+                if pIdx then
+                    local pb = partyButtons[tonumber(pIdx)]
+                    if pb and pb:IsShown() then UpdateMemberButton(pb, nil) end
+                end
+            end
         end
     end)
 
+    GF.UpdateRoster = GF.Apply
     self:Apply()
 end
 
