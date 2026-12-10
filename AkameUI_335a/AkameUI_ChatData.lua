@@ -156,9 +156,10 @@ local function SkinChatFrames()
         chatBg:SetPoint("BOTTOMRIGHT", ChatFrame1, "BOTTOMRIGHT", 6, -6)
         chatBg:SetFrameLevel(math.max(0, ChatFrame1:GetFrameLevel() - 1))
 
-        local copyBtn = CreateFrame("Button", nil, ChatFrame1)
+        local copyBtn = CreateFrame("Button", nil, chatBg)
         copyBtn:SetSize(46, 16)
-        copyBtn:SetPoint("TOPRIGHT", ChatFrame1, "TOPRIGHT", 2, 2)
+        copyBtn:SetPoint("TOPRIGHT", chatBg, "TOPRIGHT", -6, -6)
+        copyBtn:SetFrameLevel(ChatFrame1:GetFrameLevel() + 4)
         AkameUI:CreateBackdrop(copyBtn, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
         local cfs = copyBtn:CreateFontString(nil, "OVERLAY")
         AkameUI:SetFont(cfs, 9, "", true)
@@ -186,6 +187,10 @@ local function SkinChatFrames()
             eb._akameSkinned = true
             eb:SetAltArrowKeyMode(false)
             AkameUI:CreateBackdrop(eb, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+            eb:SetAlpha(0)
+            eb:HookScript("OnEditFocusGained", function(self) self:SetAlpha(1) end)
+            eb:HookScript("OnEditFocusLost", function(self) self:SetAlpha(0) end)
+            eb:HookScript("OnHide", function(self) self:SetAlpha(0) end)
         end
     end
 

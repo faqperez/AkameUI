@@ -72,11 +72,11 @@ local function StripCircularRingAndSquareSkin(btn)
         if reg and reg:GetObjectType() == "Texture" then
             local tex = tostring(reg:GetTexture() or "")
             local low = tex:lower()
-            if low:find("trackingborder") or low:find("minimap%-background") or low:find("zoombutton%-highlight") then
+            local dl = reg:GetDrawLayer()
+            if low:find("trackingborder") or low:find("minimap%-background") or low:find("zoombutton%-highlight") or (dl == "OVERLAY" and reg ~= btn.icon and reg ~= btn.Icon) then
                 reg:SetAlpha(0)
                 reg:Hide()
             else
-                local dl = reg:GetDrawLayer()
                 if dl == "ARTWORK" or dl == "BACKGROUND" or dl == "BORDER" or reg == btn.icon or reg == btn.Icon then
                     reg:ClearAllPoints()
                     reg:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
@@ -184,13 +184,14 @@ function MM:Apply()
     if not db or not db.enabled or not holder then return end
 
     local sz = db.size or 156
-    holder:SetSize(sz + 4, sz + 24)
+    holder:SetSize(sz + 4, sz + 38)
     holder.accent:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
 
     -- Ocultar decoraciones circulares viejas de Blizzard y anclar Minimap dentro de holder
     for _, name in ipairs({
         "MinimapBorder", "MinimapBorderTop", "MinimapZoomIn", "MinimapZoomOut",
         "MiniMapWorldMapButton", "MinimapZoneTextButton", "GameTimeFrame",
+        "MiniMapTracking", "MiniMapTrackingButton",
         "MiniMapTrackingButtonBorder", "MiniMapMailBorder", "TimeManagerClockButton",
     }) do
         local f = _G[name]
@@ -243,7 +244,7 @@ function MM:Init()
     local sz = db.size or 156
 
     holder = CreateFrame("Frame", "AkameUI_MinimapHolder", UIParent)
-    holder:SetSize(sz + 4, sz + 24)
+    holder:SetSize(sz + 4, sz + 38)
     AkameUI:CreateBackdrop(holder, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
 
     local accent = AkameUI:CreateSolidTexture(holder, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
@@ -346,10 +347,10 @@ function MM:Init()
         label = "Minimapa",
         frame = holder,
         width = sz + 4,
-        height = sz + 24,
+        height = sz + 38,
         defaultPoint = "TOPRIGHT",
-        defaultX = -14,
-        defaultY = -14,
+        defaultX = -16,
+        defaultY = -36,
         tab = "minimap",
     })
 

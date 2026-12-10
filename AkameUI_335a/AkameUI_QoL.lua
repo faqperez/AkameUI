@@ -131,7 +131,7 @@ local function SetupQuestTracker()
         height = 120,
         defaultPoint = "TOPRIGHT",
         defaultX = -20,
-        defaultY = -215,
+        defaultY = -245,
         tab = "qol",
     })
 
