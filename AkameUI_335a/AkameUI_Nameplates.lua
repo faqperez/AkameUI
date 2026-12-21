@@ -257,6 +257,10 @@ local function SuppressBlizzardPlateArt(p)
         p.castBar:SetStatusBarTexture("")
         p.castBar:SetAlpha(0)
     end
+    if p.frame and p.frame.extended then
+        p.frame.extended:SetAlpha(0)
+        p.frame.extended:Hide()
+    end
 end
 
 local function UpdatePlate(frame)
@@ -520,6 +524,10 @@ function NP:Init()
                 end
                 pcall(DisableAddOn, "TidyPlates")
                 pcall(DisableAddOn, "TidyPlates_ThreatPlates")
+                if StaticPopup_Hide then
+                    pcall(StaticPopup_Hide, "TidyPlates_ThreatPlates")
+                    pcall(StaticPopup_Hide, "TIDYPLATES_THREATPLATES")
+                end
             end
             ScanWorldFramePlates()
             return

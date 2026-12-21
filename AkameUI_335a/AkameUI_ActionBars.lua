@@ -15,31 +15,65 @@ local kbFrame = nil
 local hoveredKBButton = nil
 local isDraggingSpellGrid = false
 
+local function GetEffectiveAction(btn)
+    if not btn then return nil end
+    if btn.action and btn.action > 0 then return btn.action end
+    if ActionButton_CalculateAction then
+        local ok, act = pcall(ActionButton_CalculateAction, btn)
+        if ok and act and act > 0 then return act end
+    end
+    return btn.action
+end
+
+local function ShouldShowEmptySlots(btn)
+    local db = AkameUI.db and AkameUI.db.actionbars
+    return (db and db.showEmptySlots)
+        or isDraggingSpellGrid
+        or (kbFrame and kbFrame:IsShown())
+        or (btn and btn._akameHolder and btn._akameHolder._preview)
+        or false
+end
+
 local function UpdateEmptyButtonBackdrop(btn)
     if not btn or not btn._akameBg then return end
     local db = AkameUI.db and AkameUI.db.actionbars
-    local showEmpty = (db and db.showEmptySlots) or isDraggingSpellGrid or (kbFrame and kbFrame:IsShown()) or (btn._akameHolder and btn._akameHolder._preview)
-    if not showEmpty and btn.action and HasAction then
-        local has = HasAction(btn.action)
-        local hk = _G[(btn:GetName() or "") .. "HotKey"]
+    local showEmpty = ShouldShowEmptySlots(btn)
+    local isGridSlot = btn._akameIsGridSlot
+    local act = isGridSlot and GetEffectiveAction(btn) or btn.action
+    local has = true
+    if isGridSlot and act and HasAction then
+        has = HasAction(act) and true or false
+    end
+
+    local hk = _G[(btn:GetName() or "") .. "HotKey"]
+    local cell = btn._akameSlotCell
+    local isInactiveBonus = btn._akameIsBonus and (not GetBonusBarOffset or (GetBonusBarOffset() or 0) == 0)
+
+    if showEmpty or not isGridSlot then
+        btn._akameBg:Show()
+        if cell and not isInactiveBonus then cell:Show() end
+        if hk then
+            if db and db.showHotkeys then hk:Show() else hk:Hide() end
+        end
+    else
         if has then
             btn._akameBg:Show()
+            if cell and not isInactiveBonus then cell:Show() end
             if hk and db and db.showHotkeys then hk:Show() end
         else
             btn._akameBg:Hide()
+            if cell and not isInactiveBonus then cell:Hide() end
             if hk then hk:Hide() end
         end
-    else
-        btn._akameBg:Show()
     end
 end
 
 local BAR_DEFS = {
-    { key = "bar1",      label = "Barra 1 (Principal)", pt = "BOTTOM",      x =    0, y =  26, count = 12, prefix = "ActionButton",              bonusPrefix = "BonusActionButton", bindPrefix = "ACTIONBUTTON" },
-    { key = "bar2",      label = "Barra 2 (Inf. Izq.)", pt = "BOTTOM",      x =    0, y =  68, count = 12, prefix = "MultiBarBottomLeftButton",  parentBar = "MultiBarBottomLeft",  bindPrefix = "MULTIACTIONBAR1BUTTON" },
-    { key = "bar3",      label = "Barra 3 (Inf. Der.)", pt = "BOTTOM",      x =    0, y = 110, count = 12, prefix = "MultiBarBottomRightButton", parentBar = "MultiBarBottomRight", bindPrefix = "MULTIACTIONBAR2BUTTON" },
-    { key = "bar4",      label = "Barra 4 (Lat. Der.1)",pt = "RIGHT",       x =  -10, y =   0, count = 12, prefix = "MultiBarRightButton",       parentBar = "MultiBarRight",       bindPrefix = "MULTIACTIONBAR3BUTTON" },
-    { key = "bar5",      label = "Barra 5 (Lat. Der.2)",pt = "RIGHT",       x =  -48, y =   0, count = 12, prefix = "MultiBarLeftButton",        parentBar = "MultiBarLeft",        bindPrefix = "MULTIACTIONBAR4BUTTON" },
+    { key = "bar1",      label = "Barra 1 (Principal)", pt = "BOTTOM",      x =    0, y =  26, count = 12, prefix = "ActionButton",              bonusPrefix = "BonusActionButton", bindPrefix = "ACTIONBUTTON",          hasActionGrid = true },
+    { key = "bar2",      label = "Barra 2 (Inf. Izq.)", pt = "BOTTOM",      x =    0, y =  68, count = 12, prefix = "MultiBarBottomLeftButton",  parentBar = "MultiBarBottomLeft",  bindPrefix = "MULTIACTIONBAR1BUTTON", hasActionGrid = true },
+    { key = "bar3",      label = "Barra 3 (Inf. Der.)", pt = "BOTTOM",      x =    0, y = 110, count = 12, prefix = "MultiBarBottomRightButton", parentBar = "MultiBarBottomRight", bindPrefix = "MULTIACTIONBAR2BUTTON", hasActionGrid = true },
+    { key = "bar4",      label = "Barra 4 (Lat. Der.1)",pt = "RIGHT",       x =  -10, y =   0, count = 12, prefix = "MultiBarRightButton",       parentBar = "MultiBarRight",       bindPrefix = "MULTIACTIONBAR3BUTTON", hasActionGrid = true },
+    { key = "bar5",      label = "Barra 5 (Lat. Der.2)",pt = "RIGHT",       x =  -48, y =   0, count = 12, prefix = "MultiBarLeftButton",        parentBar = "MultiBarLeft",        bindPrefix = "MULTIACTIONBAR4BUTTON", hasActionGrid = true },
     { key = "pet",       label = "Barra Mascota",       pt = "BOTTOM",      x = -140, y = 152, count = 10, prefix = "PetActionButton",           parentBar = "PetActionBarFrame",   bindPrefix = "BONUSACTIONBUTTON" },
     { key = "stance",    label = "Estancias / Auras",   pt = "BOTTOM",      x =  150, y = 152, count = 10, prefix = "ShapeshiftButton",          parentBar = "ShapeshiftBarFrame",  bindPrefix = "SHAPESHIFTBUTTON" },
     { key = "micromenu", label = "MicroMenu",           pt = "BOTTOMRIGHT", x = -180, y =   4, isMicro = true },
@@ -132,7 +166,10 @@ local function SkinButton(btn, bindCmd)
         if btn.SetNormalTexture then btn:SetNormalTexture("") end
 
         local fl = _G[name .. "FloatingBG"]
-        if fl then fl:SetAlpha(0); fl:Hide() end
+        if fl then fl:SetTexture(nil); fl:SetAlpha(0); fl:Hide() end
+
+        local sb = _G[name .. "SlotBackground"]
+        if sb then sb:SetTexture(nil); sb:SetAlpha(0); sb:Hide() end
 
         local border = _G[name .. "Border"]
         if border then border:SetAlpha(0) end
@@ -291,6 +328,44 @@ local function CollectBarButtons(def)
     return list, bonusList
 end
 
+local function EnsureSlotCell(holder, idx, size, btnH, xOff, yOff)
+    holder._slotCells = holder._slotCells or {}
+    local cell = holder._slotCells[idx]
+    if not cell then
+        cell = CreateFrame("Frame", nil, holder)
+        cell:SetFrameLevel(math.max(0, holder:GetFrameLevel()))
+        AkameUI:CreateBackdrop(cell, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+        holder._slotCells[idx] = cell
+    end
+    cell:SetSize(size, btnH)
+    cell:ClearAllPoints()
+    cell:SetPoint("TOPLEFT", holder, "TOPLEFT", xOff, yOff)
+    return cell
+end
+
+local function SyncSingleButtonGrid(btn, wantShowEmpty)
+    if not btn or InCombatLockdown() then return end
+    local isInactiveBonus = btn._akameIsBonus and (not GetBonusBarOffset or (GetBonusBarOffset() or 0) == 0)
+    if wantShowEmpty then
+        local curGrid = tonumber(btn.GetAttribute and btn:GetAttribute("showgrid")) or 0
+        if curGrid < 1 then
+            if btn.SetAttribute then btn:SetAttribute("showgrid", 1) end
+        end
+        btn.showgrid = math.max(1, tonumber(btn.showgrid) or 0)
+        local stateHidden = btn.GetAttribute and btn:GetAttribute("statehidden")
+        if not stateHidden and not isInactiveBonus then
+            btn:Show()
+        end
+    else
+        if btn.SetAttribute then btn:SetAttribute("showgrid", 0) end
+        btn.showgrid = 0
+        local act = GetEffectiveAction(btn)
+        if act and HasAction and not HasAction(act) then
+            btn:Hide()
+        end
+    end
+end
+
 local function ApplyBarLayout(def)
     local holder = holders[def.key]
     local cfg = AkameUI.db.actionbars.bars[def.key]
@@ -306,6 +381,10 @@ local function ApplyBarLayout(def)
             _G[def.parentBar]:SetAlpha(0)
         end
         for _, b in ipairs(btns) do b:SetAlpha(0) end
+        for _, bb in ipairs(bonusBtns) do bb:SetAlpha(0) end
+        if holder._slotCells then
+            for _, c in pairs(holder._slotCells) do c:Hide() end
+        end
         return
     end
 
@@ -323,8 +402,22 @@ local function ApplyBarLayout(def)
 
     holder:SetSize(perRow * size + (perRow - 1) * gap, rows * btnH + (rows - 1) * gap)
 
+    local wantEmpty = ShouldShowEmptySlots(btns[1])
+
     for i, b in ipairs(btns) do
+        local col = (i - 1) % perRow
+        local row = math.floor((i - 1) / perRow)
+        local xOff = col * (size + gap)
+        local yOff = -row * (btnH + gap)
+
         b._akameHolder = holder
+        b._akameIsGridSlot = def.hasActionGrid and true or false
+
+        if def.hasActionGrid then
+            local cell = EnsureSlotCell(holder, i, size, btnH, xOff, yOff)
+            b._akameSlotCell = cell
+        end
+
         if not def.isMicro then
             SkinButton(b, b._akameBindCmd)
             b:SetSize(size, btnH)
@@ -332,18 +425,28 @@ local function ApplyBarLayout(def)
             b:SetScale(size / 28)
         end
         b:SetAlpha(1)
-        local col = (i - 1) % perRow
-        local row = math.floor((i - 1) / perRow)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap), -row * (btnH + gap))
+        b:SetPoint("TOPLEFT", holder, "TOPLEFT", xOff, yOff)
+
+        if def.hasActionGrid then
+            SyncSingleButtonGrid(b, wantEmpty)
+            UpdateEmptyButtonBackdrop(b)
+        end
 
         local bb = bonusBtns[i]
         if bb then
             bb._akameHolder = holder
+            bb._akameIsBonus = true
+            bb._akameIsGridSlot = def.hasActionGrid and true or false
+            bb._akameSlotCell = b._akameSlotCell
             SkinButton(bb, bb._akameBindCmd)
             bb:SetSize(size, btnH)
             bb:ClearAllPoints()
-            bb:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap), -row * (btnH + gap))
+            bb:SetPoint("TOPLEFT", holder, "TOPLEFT", xOff, yOff)
+            if def.hasActionGrid then
+                SyncSingleButtonGrid(bb, wantEmpty)
+                UpdateEmptyButtonBackdrop(bb)
+            end
         end
     end
 
@@ -510,6 +613,41 @@ function AB:Init()
         end)
     end
 
+    if ActionButton_Update then
+        hooksecurefunc("ActionButton_Update", function(self)
+            if self and skinnedButtons[self] then
+                UpdateEmptyButtonBackdrop(self)
+            end
+        end)
+    end
+
+    if ActionButton_HideGrid then
+        hooksecurefunc("ActionButton_HideGrid", function(self)
+            if self and self._akameIsGridSlot and AkameUI.db and AkameUI.db.actionbars and AkameUI.db.actionbars.enabled then
+                if ShouldShowEmptySlots(self) then
+                    AkameUI.CombatQueue:Defer("ab_restore_grid", function()
+                        for _, def in ipairs(BAR_DEFS) do
+                            if def.hasActionGrid then
+                                local bList, bbList = CollectBarButtons(def)
+                                local want = ShouldShowEmptySlots(bList[1])
+                                for _, b in ipairs(bList) do
+                                    SyncSingleButtonGrid(b, want)
+                                    UpdateEmptyButtonBackdrop(b)
+                                end
+                                for _, bb in ipairs(bbList) do
+                                    SyncSingleButtonGrid(bb, want)
+                                    UpdateEmptyButtonBackdrop(bb)
+                                end
+                            end
+                        end
+                    end)
+                else
+                    UpdateEmptyButtonBackdrop(self)
+                end
+            end
+        end)
+    end
+
     if UIParent_ManageFramePositions then
         hooksecurefunc("UIParent_ManageFramePositions", function()
             if AkameUI.db and AkameUI.db.actionbars and AkameUI.db.actionbars.enabled then
@@ -533,6 +671,9 @@ function AB:Init()
             local btns, bonusBtns = CollectBarButtons(def)
             for _, b in ipairs(btns) do b:SetAlpha(alpha) end
             for _, bb in ipairs(bonusBtns) do bb:SetAlpha(alpha) end
+            if self._slotCells then
+                for _, c in pairs(self._slotCells) do c:SetAlpha(alpha) end
+            end
         end
         holders[def.key] = h
 
@@ -573,10 +714,11 @@ function AB:Init()
             return
         elseif event == "ACTIONBAR_HIDEGRID" then
             isDraggingSpellGrid = false
-            for btn in pairs(skinnedButtons) do UpdateEmptyButtonBackdrop(btn) end
+            AB:Apply()
             return
         elseif event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_BONUS_ACTIONBAR" then
             for btn in pairs(skinnedButtons) do UpdateEmptyButtonBackdrop(btn) end
+            AB:Apply()
             return
         end
         AB:Apply()

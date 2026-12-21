@@ -9,8 +9,8 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.1.0"
-AkameUI.VersionNum = 30100
+AkameUI.Version = "3.1.1"
+AkameUI.VersionNum = 30101
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
@@ -236,7 +236,7 @@ AkameUI.Defaults = {
         showMacros    = false,
         rangeTint      = true,
         cooldownText   = true,
-        showEmptySlots = false,
+        showEmptySlots = true,
         bars = {
             bar1      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
             bar2      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
@@ -339,13 +339,15 @@ AkameUI.Defaults = {
         onlyInCombatGroup = false,
     },
     chat = {
-        enabled         = true,
-        backdropAlpha   = 0.82,
-        classColorNames = true,
-        shortChannels   = true,
-        clickableURLs   = true,
-        copyButton      = true,
-        timestamps      = false,
+        enabled          = true,
+        backdropAlpha    = 0.82,
+        fontSize         = 12,
+        classColorNames  = true,
+        cleanPlayerNames = true,
+        shortChannels    = true,
+        clickableURLs    = true,
+        copyButton       = true,
+        timestamps       = false,
     },
     databars = {
         enabled        = true,
@@ -902,6 +904,12 @@ loader:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         _G.AkameUIDB = MergeDefaults(_G.AkameUIDB or {}, AkameUI.Defaults)
         AkameUI.db = _G.AkameUIDB
+        if not AkameUI.db._migrated311 then
+            AkameUI.db._migrated311 = true
+            if AkameUI.db.actionbars then
+                AkameUI.db.actionbars.showEmptySlots = true
+            end
+        end
         AkameUI:RefreshTheme()
 
         --Registrar oro del personaje en Gold Ledger

@@ -238,11 +238,13 @@ local function BuildCatalogSchemas()
         },
 
         chat = {
-            { type = "header", text = "CHAT OBSIDIANA Y BARRAS DE DATOS (XP / INFO)" },
+            { type = "header", text = "CHAT OBSIDIANA, PESTANAS Y BARRAS DE DATOS (XP / INFO)" },
+            { type = "slider", label = "Tamano de Fuente del Chat", min = 10, max = 18, step = 1, get = function() return db.chat.fontSize or 12 end, set = function(v) db.chat.fontSize = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Colorear Nombres de Jugadores por Clase en el Chat", get = function() return db.chat.classColorNames end, set = function(v) db.chat.classColorNames = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Abreviar Nombres de Canales ([G], [H], [B])", get = function() return db.chat.shortChannels end, set = function(v) db.chat.shortChannels = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Hacer URLs y Discord clicables para copiar", get = function() return db.chat.clickableURLs end, set = function(v) db.chat.clickableURLs = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Boton [Copiar] Historial de Chat", get = function() return db.chat.copyButton end, set = function(v) db.chat.copyButton = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Formato Limpio de Nombres (sin corchetes [Nombre] ni 'dice:')", get = function() return db.chat.cleanPlayerNames ~= false end, set = function(v) db.chat.cleanPlayerNames = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Abreviar Nombres de Canales ([1.Gen], [2.Com], [G], [H], [B])", get = function() return db.chat.shortChannels end, set = function(v) db.chat.shortChannels = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Hacer URLs, Dominios y Discord clicables para copiar", get = function() return db.chat.clickableURLs end, set = function(v) db.chat.clickableURLs = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Boton [Copiar] Historial de Chat Limpio", get = function() return db.chat.copyButton end, set = function(v) db.chat.copyButton = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Mostrar Hora [HH:MM] en Mensajes", get = function() return db.chat.timestamps end, set = function(v) db.chat.timestamps = v end },
             { type = "toggle", label = "Barra Superior de XP / Reputacion", get = function() return db.databars.xpRepEnabled end, set = function(v) db.databars.xpRepEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Barra Inferior de Informacion (FPS, MS, Durabilidad, Oro, Amigos)", get = function() return db.databars.infoBarEnabled end, set = function(v) db.databars.infoBarEnabled = v; AkameUI:ApplyAll() end },
