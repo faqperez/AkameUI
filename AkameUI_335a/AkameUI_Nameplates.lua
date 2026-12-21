@@ -15,6 +15,118 @@ local activeCastByMobName = {}
 local lastChildCount = 0
 
 -------------------------------------------------------------------------------
+-- Detector de Mobs de Misión (Matar / Drop) para WotLK 3.3.5a (esMX + enUS)
+-------------------------------------------------------------------------------
+local activeQuestTitles = {}
+local questKillByNormName = {}
+local questMobTooltipCache = {}
+local questScanTip = nil
+
+local function NormalizeMobKey(s)
+    if type(s) ~= "string" then return "" end
+    s = s:lower()
+    s = s:gsub(":%s*%d+%s*/%s*%d+.*$", "")
+    s = s:gsub("%s+muert[oa]s?$", "")
+    s = s:gsub("%s+asesinad[oa]s?$", "")
+    s = s:gsub("%s+derrotad[oa]s?$", "")
+    s = s:gsub("%s+slain$", "")
+    s = s:gsub("%s+killed$", "")
+    s = s:gsub("^%s+", ""):gsub("%s+$", "")
+    return s
+end
+
+local function ScanActiveQuestLog()
+    wipe(activeQuestTitles)
+    wipe(questKillByNormName)
+    wipe(questMobTooltipCache)
+
+    local numEntries = GetNumQuestLogEntries and GetNumQuestLogEntries() or 0
+    for q = 1, numEntries do
+        local title, _, _, _, isHeader, _, isComplete = GetQuestLogTitle(q)
+        if title and not isHeader and isComplete ~= 1 then
+            activeQuestTitles[title] = true
+            local numObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(q) or 0
+            for o = 1, numObj do
+                local desc, objType, finished = GetQuestLogLeaderBoard(o, q)
+                if desc and not finished then
+                    local cur, req = desc:match("(%d+)%s*/%s*(%d+)")
+                    cur, req = tonumber(cur) or 0, tonumber(req) or 1
+                    local rem = math.max(0, req - cur)
+                    if rem > 0 and (objType == "monster" or objType == "event" or objType == "slay") then
+                        local key = NormalizeMobKey(desc)
+                        if key ~= "" then
+                            questKillByNormName[key] = { kind = "kill", rem = rem, cur = cur, req = req }
+                            -- Guardar también versión sin 's' final para plurales en español/inglés
+                            if key:sub(-1) == "s" and #key > 4 then
+                                questKillByNormName[key:sub(1, -2)] = questKillByNormName[key]
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function ScanUnitQuestTooltip(unit)
+    if not unit or not UnitExists(unit) or UnitIsPlayer(unit) then return end
+    local uName = UnitName(unit)
+    if not uName or uName == "" then return end
+
+    if not questScanTip then
+        questScanTip = CreateFrame("GameTooltip", "AkameUI_NPQuestScanTip", UIParent, "GameTooltipTemplate")
+        questScanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    questScanTip:ClearLines()
+    questScanTip:SetUnit(unit)
+
+    local foundQuestTitle = false
+    local best = nil
+    local nLines = questScanTip:NumLines() or 0
+    for i = 2, nLines do
+        local fs = _G["AkameUI_NPQuestScanTipTextLeft" .. i]
+        local txt = fs and fs:GetText()
+        if txt and txt ~= "" then
+            if activeQuestTitles[txt] then
+                foundQuestTitle = true
+            elseif foundQuestTitle then
+                local cur, req = txt:match("(%d+)%s*/%s*(%d+)")
+                if cur and req then
+                    cur, req = tonumber(cur), tonumber(req)
+                    local rem = req - cur
+                    if rem > 0 then
+                        local low = txt:lower()
+                        local isKill = low:find("muert", 1, true) or low:find("slain", 1, true) or low:find("killed", 1, true) or low:find(uName:lower(), 1, true)
+                        best = { kind = isKill and "kill" or "drop", rem = rem, cur = cur, req = req }
+                        break
+                    end
+                end
+            end
+        end
+    end
+    questMobTooltipCache[uName] = best or false
+end
+
+local function GetQuestInfoForMob(rawName)
+    if not rawName or rawName == "" then return nil end
+    local cached = questMobTooltipCache[rawName]
+    if cached ~= nil then
+        return cached or nil
+    end
+    local norm = NormalizeMobKey(rawName)
+    if questKillByNormName[norm] then
+        return questKillByNormName[norm]
+    end
+    -- Coincidencia parcial segura para variantes (ej. "Esqueleto armadóseo" vs "Esqueletos armadóseos")
+    for k, info in pairs(questKillByNormName) do
+        if #k >= 5 and (norm:find(k, 1, true) or k:find(norm, 1, true)) then
+            return info
+        end
+    end
+    return nil
+end
+
+-------------------------------------------------------------------------------
 -- Detección de Rol Tank en WotLK 3.3.5a (Furia Justa / Oso / Actitud Def. / Escarcha)
 -------------------------------------------------------------------------------
 local function IsPlayerTanking()
@@ -311,6 +423,29 @@ local function UpdatePlate(frame)
     local cr, cg, cb = ComputePlateColor(plate)
     plate.customHP:SetStatusBarColor(cr, cg, cb)
 
+    -- Indicador de Mob de Misión (Matar / Drop) en la placa
+    if plate.questBadge then
+        local qInfo = (db.showQuestIcon ~= false) and GetQuestInfoForMob(plate.rawName) or nil
+        if qInfo and qInfo.rem and qInfo.rem > 0 then
+            if qInfo.kind == "drop" then
+                plate.questIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+                plate.questBadge:SetBackdropBorderColor(0.22, 0.74, 0.97, 1)
+                plate.questCountFS:SetTextColor(0.45, 0.88, 1.0)
+            else
+                plate.questIcon:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+                plate.questBadge:SetBackdropBorderColor(0.98, 0.78, 0.14, 1)
+                plate.questCountFS:SetTextColor(1.0, 0.86, 0.25)
+            end
+            plate.questCountFS:SetText(tostring(qInfo.rem))
+            plate.questBadge:Show()
+            if not isTarget then
+                plate.container:SetBackdropBorderColor(0.95, 0.76, 0.16, 0.95)
+            end
+        else
+            plate.questBadge:Hide()
+        end
+    end
+
     local prefix = ""
     if db.showLevel then
         if isBoss then
@@ -406,6 +541,24 @@ local function HookNameplate(frame)
     arrowR:SetText("|cff" .. AkameUI.Colors.accentHex .. "<|r")
     arrowR:Hide()
     p.arrowR = arrowR
+
+    -- Badge de Misión (Matar: '!' dorado / Drop: bolsa celeste + cantidad restante)
+    local qBadge = CreateFrame("Frame", nil, c)
+    qBadge:SetSize(28, 16)
+    qBadge:SetPoint("RIGHT", c, "LEFT", -12, 0)
+    qBadge:SetFrameLevel(c:GetFrameLevel() + 2)
+    AkameUI:CreateBackdrop(qBadge, AkameUI.Colors.bg, { 0.98, 0.78, 0.14, 1 }, 1)
+    local qIcon = qBadge:CreateTexture(nil, "ARTWORK")
+    qIcon:SetSize(13, 13)
+    qIcon:SetPoint("LEFT", qBadge, "LEFT", 2, 0)
+    AkameUI:SkinIcon(qIcon)
+    local qCnt = qBadge:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(qCnt, 9.5, "OUTLINE", true)
+    qCnt:SetPoint("RIGHT", qBadge, "RIGHT", -2, 0)
+    qBadge:Hide()
+    p.questBadge = qBadge
+    p.questIcon = qIcon
+    p.questCountFS = qCnt
 
     if raidIcon then
         raidIcon:ClearAllPoints()
@@ -514,6 +667,10 @@ function NP:Init()
     scanner:RegisterEvent("PLAYER_LOGIN")
     scanner:RegisterEvent("PLAYER_ENTERING_WORLD")
     scanner:RegisterEvent("PLAYER_TARGET_CHANGED")
+    scanner:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+    scanner:RegisterEvent("QUEST_LOG_UPDATE")
+    scanner:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
+    scanner:RegisterEvent("BAG_UPDATE")
     scanner:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     scanner:SetScript("OnEvent", function(_, event, _, subEvent, _, srcName, srcFlags, _, _, _, _, spellName)
         if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
@@ -529,9 +686,19 @@ function NP:Init()
                     pcall(StaticPopup_Hide, "TIDYPLATES_THREATPLATES")
                 end
             end
+            ScanActiveQuestLog()
             ScanWorldFramePlates()
             return
+        elseif event == "QUEST_LOG_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" or event == "BAG_UPDATE" then
+            ScanActiveQuestLog()
+            if UnitExists("target") then ScanUnitQuestTooltip("target") end
+            NP:Apply()
+            return
+        elseif event == "UPDATE_MOUSEOVER_UNIT" then
+            ScanUnitQuestTooltip("mouseover")
+            return
         elseif event == "PLAYER_TARGET_CHANGED" then
+            ScanUnitQuestTooltip("target")
             NP:Apply()
             return
         end

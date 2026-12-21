@@ -328,6 +328,10 @@ local function UpdateBottomTabAppearance(tab)
     end
     local pill = tab._akamePill
     local fs = tab._akameFS or (tab.GetFontString and tab:GetFontString())
+    if fs and pill then
+        fs:ClearAllPoints()
+        fs:SetPoint("CENTER", pill, "CENTER", 0, 0)
+    end
 
     if isSel then
         pill:SetBackdropColor(0.09, 0.095, 0.135, 0.97)
@@ -1238,13 +1242,18 @@ local function SkinCoreGamePanels()
 
         local pBg = SK:CreatePanelBackdrop(HelpFrame, 6, -6, -6, 6)
         SK:SkinCloseButton(HelpFrameCloseButton, pBg, -4, -4)
-        for _, reg in ipairs({ HelpFrame:GetRegions() }) do
-            if reg and reg:GetObjectType() == "FontString" then
-                local txt = tostring(reg:GetText() or "")
-                if txt ~= "" and (txt:find("Ayuda", 1, true) or txt:find("Help", 1, true)) then
-                    reg:ClearAllPoints()
-                    reg:SetPoint("TOP", pBg, "TOP", 0, -10)
-                    AkameUI:SetFont(reg, 12, "OUTLINE", true)
+        for _, host in ipairs({ HelpFrame, KnowledgeBaseFrame, KnowledgeBaseFrameHeader }) do
+            if host then
+                for _, reg in ipairs({ host:GetRegions() }) do
+                    if reg and reg:GetObjectType() == "FontString" then
+                        local txt = tostring(reg:GetText() or "")
+                        if txt ~= "" and (txt:find("Ayuda", 1, true) or txt:find("Help", 1, true) or txt:find("Knowledge", 1, true)) then
+                            reg:ClearAllPoints()
+                            reg:SetPoint("TOP", pBg, "TOP", 0, -10)
+                            AkameUI:SetFont(reg, 12, "OUTLINE", true)
+                            reg:SetTextColor(1.0, 0.84, 0.25)
+                        end
+                    end
                 end
             end
         end
@@ -1622,9 +1631,25 @@ local function SkinAchievementUI()
     local pBg = SK:CreatePanelBackdrop(AchievementFrame, 0, 0, 0, 0)
     SK:SkinCloseButton(AchievementFrameCloseButton, pBg, -4, -4)
     if AchievementFrameFilterDropDown then SK:SkinDropDown(AchievementFrameFilterDropDown) end
+    if AchievementFrameHeader then
+        AchievementFrameHeader:ClearAllPoints()
+        AchievementFrameHeader:SetPoint("TOP", pBg, "TOP", 0, -4)
+    end
+    if AchievementFrameHeaderTitle then
+        AchievementFrameHeaderTitle:ClearAllPoints()
+        AchievementFrameHeaderTitle:SetPoint("TOP", pBg, "TOP", -18, -7)
+        AkameUI:SetFont(AchievementFrameHeaderTitle, 11, "OUTLINE", true)
+        AchievementFrameHeaderTitle:SetTextColor(0.95, 0.85, 0.40)
+    end
     if AchievementFrameHeaderPoints then
-        AkameUI:SetFont(AchievementFrameHeaderPoints, 13, "OUTLINE", true)
-        AchievementFrameHeaderPoints:SetTextColor(1, 0.84, 0.25)
+        AchievementFrameHeaderPoints:ClearAllPoints()
+        if AchievementFrameHeaderTitle then
+            AchievementFrameHeaderPoints:SetPoint("LEFT", AchievementFrameHeaderTitle, "RIGHT", 8, 0)
+        else
+            AchievementFrameHeaderPoints:SetPoint("TOP", pBg, "TOP", 0, -7)
+        end
+        AkameUI:SetFont(AchievementFrameHeaderPoints, 12, "OUTLINE", true)
+        AchievementFrameHeaderPoints:SetTextColor(1, 0.88, 0.30)
     end
 
     -- Tarjetas internas para categorías y contenido
