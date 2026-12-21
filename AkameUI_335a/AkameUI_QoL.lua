@@ -106,9 +106,13 @@ end
 local function SetupQuestTracker()
     if questHolder or not WatchFrame then return end
     questHolder = CreateFrame("Frame", "AkameUI_QuestTrackerHolder", UIParent)
+    questHolder:SetFrameStrata("LOW")
+    questHolder:SetFrameLevel(1)
     questHolder:SetSize(242, 26)
 
     local hdr = CreateFrame("Frame", nil, questHolder)
+    hdr:SetFrameStrata("LOW")
+    hdr:SetFrameLevel(4)
     hdr:SetSize(242, 22)
     hdr:SetPoint("TOPLEFT", questHolder, "TOPLEFT", 0, 0)
     hdr:SetPoint("TOPRIGHT", questHolder, "TOPRIGHT", 0, 0)
@@ -135,28 +139,36 @@ local function SetupQuestTracker()
     colFS:SetPoint("CENTER", 0, 0)
     colFS:SetText("-")
 
-    -- Panel Obsidiana envolvente detrás de la lista de misiones
+    -- Panel Obsidiana en strata BACKGROUND / nivel 0 para que SIEMPRE quede DETRÁS de WatchFrame
     local bodyBg = CreateFrame("Frame", nil, questHolder)
+    bodyBg:SetFrameStrata("BACKGROUND")
+    bodyBg:SetFrameLevel(0)
     bodyBg:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 0, -2)
     bodyBg:SetPoint("TOPRIGHT", hdr, "BOTTOMRIGHT", 0, -2)
     bodyBg:SetHeight(120)
-    bodyBg:SetFrameLevel(math.max(0, WatchFrame:GetFrameLevel() - 1))
-    AkameUI:CreateBackdrop(bodyBg, { 0.04, 0.04, 0.06, 0.72 }, AkameUI.Colors.border, 1)
+    AkameUI:CreateBackdrop(bodyBg, { 0.04, 0.04, 0.06, 0.62 }, AkameUI.Colors.border, 1)
     questHolder.bodyBg = bodyBg
 
     local isReanchoring = false
     local function ReanchorWatchFrame()
-        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
+        local db = AkameUI.db and AkameUI.db.qol
+        if not (db and db.skinQuestTracker) then return end
         if InCombatLockdown() or isReanchoring then return end
         isReanchoring = true
 
+        local w = db.questTrackerWidth or 242
+        questHolder:SetWidth(w)
+        hdr:SetWidth(w)
+
+        WatchFrame:SetFrameStrata("LOW")
+        WatchFrame:SetFrameLevel(5)
         WatchFrame:SetClampedToScreen(false)
         WatchFrame:SetMovable(true)
         if WatchFrame.SetUserPlaced then pcall(WatchFrame.SetUserPlaced, WatchFrame, true) end
         WatchFrame:ClearAllPoints()
         WatchFrame:SetPoint("TOPLEFT", bodyBg, "TOPLEFT", 6, -4)
         WatchFrame:SetPoint("TOPRIGHT", bodyBg, "TOPRIGHT", -6, -4)
-        WatchFrame:SetWidth(230)
+        WatchFrame:SetWidth(math.max(170, w - 12))
         WatchFrame:SetHeight(420)
 
         -- Ocultar el encabezado original duplicado de Blizzard ("Objetivos (3)" y botón viejo)
@@ -164,6 +176,8 @@ local function SetupQuestTracker()
         if WatchFrameHeader then WatchFrameHeader:SetAlpha(0); WatchFrameHeader:SetHeight(1) end
         if WatchFrameCollapseExpandButton then WatchFrameCollapseExpandButton:SetAlpha(0); WatchFrameCollapseExpandButton:Hide() end
         if WatchFrameLines then
+            WatchFrameLines:SetFrameStrata("LOW")
+            WatchFrameLines:SetFrameLevel(6)
             WatchFrameLines:ClearAllPoints()
             WatchFrameLines:SetPoint("TOPLEFT", WatchFrame, "TOPLEFT", 0, 0)
             WatchFrameLines:SetPoint("BOTTOMRIGHT", WatchFrame, "BOTTOMRIGHT", 0, 0)
@@ -173,7 +187,12 @@ local function SetupQuestTracker()
     end
 
     local function RefreshQuestTrackerStyle()
-        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
+        local db = AkameUI.db and AkameUI.db.qol
+        if not (db and db.skinQuestTracker) then
+            questHolder:Hide()
+            return
+        end
+        questHolder:Show()
         ReanchorWatchFrame()
 
         local numWatched = GetNumQuestWatches and GetNumQuestWatches() or 0
@@ -186,14 +205,17 @@ local function SetupQuestTracker()
         end
 
         if WatchFrameLines then WatchFrameLines:Show() end
+        local fSize = db.questTrackerFontSize or 10.5
         local maxBottom = 0
         if WATCHFRAME_QUESTLINES then
             for _, line in ipairs(WATCHFRAME_QUESTLINES) do
                 if line and line:IsShown() and line.text then
                     local isHeader = (line.dash and (line.dash:GetText() == nil or line.dash:GetText() == ""))
-                    AkameUI:SetFont(line.text, isHeader and 10.5 or 9.5, "OUTLINE", isHeader)
+                    AkameUI:SetFont(line.text, isHeader and fSize or math.max(8.5, fSize - 1), "OUTLINE", isHeader)
                     if isHeader then
                         line.text:SetTextColor(1.0, 0.84, 0.28)
+                    else
+                        line.text:SetTextColor(0.92, 0.93, 0.96)
                     end
                     local topY = WatchFrameLines and WatchFrameLines:GetTop()
                     local botY = line:GetBottom()
@@ -217,13 +239,20 @@ local function SetupQuestTracker()
             end
         end
 
-        if numWatched > 0 and maxBottom > 10 then
+        local showBg = (db.questTrackerBg ~= false)
+        local bgAlpha = db.questTrackerAlpha or 0.62
+        if showBg and numWatched > 0 and maxBottom > 10 then
+            bodyBg:SetBackdropColor(0.04, 0.04, 0.06, bgAlpha)
+            bodyBg:SetBackdropBorderColor(AkameUI.Colors.border[1], AkameUI.Colors.border[2], AkameUI.Colors.border[3], bgAlpha > 0.05 and 1 or 0)
             bodyBg:SetHeight(math.min(420, maxBottom + 14))
             bodyBg:Show()
         else
-            bodyBg:Hide()
+            bodyBg:SetBackdropColor(0, 0, 0, 0)
+            bodyBg:SetBackdropBorderColor(0, 0, 0, 0)
+            bodyBg:Show()
         end
     end
+    questHolder._refresh = RefreshQuestTrackerStyle
 
     colBtn:SetScript("OnClick", function()
         collapsed = not collapsed
@@ -400,7 +429,12 @@ end
 function QOL:Apply()
     local db = AkameUI.db.qol
     if questHolder then
-        if db.enabled and db.skinQuestTracker then questHolder:Show() else questHolder:Hide() end
+        if db.enabled and db.skinQuestTracker then
+            questHolder:Show()
+            if questHolder._refresh then questHolder._refresh() end
+        else
+            questHolder:Hide()
+        end
     end
     if cursorFrame then
         if db.enabled and db.cursorRingEnabled then cursorFrame:Show() else cursorFrame:Hide() end
