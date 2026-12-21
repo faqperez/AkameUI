@@ -835,10 +835,18 @@ local function SkinSpellBookFrame()
         end
     end
 
-    -- Pestañas inferiores (Libro hechizos / Mascota)
+    -- Pestañas inferiores (Libro hechizos / Mascota) ancladas al ras del borde inferior del panel
     for i = 1, 3 do
         local bTab = _G["SpellBookFrameTabButton" .. i]
-        if bTab then SK:SkinBottomTab(bTab) end
+        if bTab then
+            SK:SkinBottomTab(bTab)
+            bTab:ClearAllPoints()
+            if i == 1 then
+                bTab:SetPoint("TOPLEFT", panelBg, "BOTTOMLEFT", -4, 2)
+            else
+                bTab:SetPoint("LEFT", _G["SpellBookFrameTabButton" .. (i - 1)], "RIGHT", -8, 0)
+            end
+        end
     end
 end
 
@@ -1068,14 +1076,25 @@ local function SkinCoreGamePanels()
         if FriendsFrameStatusDropDown then
             SK:SkinDropDown(FriendsFrameStatusDropDown)
             FriendsFrameStatusDropDown:ClearAllPoints()
-            FriendsFrameStatusDropDown:SetPoint("TOPLEFT", FriendsTabHeader or FriendsFrame, "TOPLEFT", 6, -4)
+            FriendsFrameStatusDropDown:SetPoint("TOPLEFT", pBg, "TOPLEFT", 2, -8)
         end
         if WhoFrameDropDown then
             SK:SkinDropDown(WhoFrameDropDown)
             WhoFrameDropDown:SetPoint("TOPLEFT", WhoFrameColumnHeader2 or WhoFrame, "TOPLEFT", -14, 1)
         end
         for i = 1, 5 do
-            if _G["FriendsFrameTab" .. i] then SK:SkinBottomTab(_G["FriendsFrameTab" .. i]) end
+            local ft = _G["FriendsFrameTab" .. i]
+            if ft then
+                SK:SkinBottomTab(ft)
+                if ft._akameFS then AkameUI:SetFont(ft._akameFS, 9.5, "OUTLINE", true) end
+                if i == 1 then
+                    ft:ClearAllPoints()
+                    ft:SetPoint("TOPLEFT", pBg, "BOTTOMLEFT", -4, 2)
+                else
+                    ft:ClearAllPoints()
+                    ft:SetPoint("LEFT", _G["FriendsFrameTab" .. (i - 1)], "RIGHT", -15, 0)
+                end
+            end
         end
         for i = 1, 3 do
             if _G["FriendsTabHeaderTab" .. i] then SK:SkinBottomTab(_G["FriendsTabHeaderTab" .. i]) end
@@ -1219,6 +1238,16 @@ local function SkinCoreGamePanels()
 
         local pBg = SK:CreatePanelBackdrop(HelpFrame, 6, -6, -6, 6)
         SK:SkinCloseButton(HelpFrameCloseButton, pBg, -4, -4)
+        for _, reg in ipairs({ HelpFrame:GetRegions() }) do
+            if reg and reg:GetObjectType() == "FontString" then
+                local txt = tostring(reg:GetText() or "")
+                if txt ~= "" and (txt:find("Ayuda", 1, true) or txt:find("Help", 1, true)) then
+                    reg:ClearAllPoints()
+                    reg:SetPoint("TOP", pBg, "TOP", 0, -10)
+                    AkameUI:SetFont(reg, 12, "OUTLINE", true)
+                end
+            end
+        end
 
         -- Estilizar TODOS los botones hijos de HelpFrame y KnowledgeBaseFrame (incl. "Abrir registro de chat con MJ")
         for _, container in ipairs({ HelpFrame, KnowledgeBaseFrame }) do

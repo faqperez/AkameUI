@@ -9,8 +9,8 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.1.4"
-AkameUI.VersionNum = 30104
+AkameUI.Version = "3.1.5"
+AkameUI.VersionNum = 30105
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
@@ -972,6 +972,9 @@ loader:SetScript("OnEvent", function(_, event, arg1, arg2)
             AkameUI:ShowSetupWizard()
         end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or (event == "UNIT_PET" and arg1 == "player") then
+        if event == "PLAYER_ENTERING_WORLD" and _G.AkameCore and _G.AkameCore.LatestAkameUIVersion then
+            AkameUI:TriggerUpdateAlert(_G.AkameCore.LatestAkameUIVersion)
+        end
         AkameUI:ScanSpellbook()
         for _, mName in ipairs({ "Cooldowns", "BuffReminders", "ResourceBars" }) do
             local m = AkameUI.Modules[mName]
@@ -1018,6 +1021,9 @@ SlashCmdList["AKAMEUI"] = function(msg)
         if AkameUI.ShowSetupWizard then AkameUI:ShowSetupWizard() end
     elseif msg == "qd" or msg == "quickdraw" then
         if AkameUI.ToggleQuickdraw then AkameUI:ToggleQuickdraw() end
+    elseif msg == "testupdate" then
+        updateBannerShown = false
+        AkameUI:TriggerUpdateAlert("9.9.9")
     else
         if AkameUI.ToggleOptions then AkameUI:ToggleOptions() end
     end
