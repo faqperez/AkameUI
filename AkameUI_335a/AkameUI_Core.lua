@@ -9,7 +9,7 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.1.9"
+AkameUI.Version = "3.2.0"
 AkameUI.VersionNum = 30109
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}

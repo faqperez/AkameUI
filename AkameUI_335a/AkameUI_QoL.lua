@@ -166,9 +166,10 @@ local function SetupQuestTracker()
         WatchFrame:SetMovable(true)
         if WatchFrame.SetUserPlaced then pcall(WatchFrame.SetUserPlaced, WatchFrame, true) end
         WatchFrame:ClearAllPoints()
-        WatchFrame:SetPoint("TOPLEFT", bodyBg, "TOPLEFT", 6, -4)
+        -- Dejar 30px a la izquierda dentro de bodyBg para que los iconos POI (?, 1, 2...) e ítems de misión queden DENTRO del recuadro
+        WatchFrame:SetPoint("TOPLEFT", bodyBg, "TOPLEFT", 30, -4)
         WatchFrame:SetPoint("TOPRIGHT", bodyBg, "TOPRIGHT", -6, -4)
-        WatchFrame:SetWidth(math.max(170, w - 12))
+        WatchFrame:SetWidth(math.max(160, w - 36))
         WatchFrame:SetHeight(420)
 
         -- Ocultar el encabezado original duplicado de Blizzard ("Objetivos (3)" y botón viejo)

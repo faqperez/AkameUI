@@ -1009,6 +1009,60 @@ local function SkinQuestAndGossipFrames()
         end
         QuestLogFrame:HookScript("OnShow", RecolorQuestAndGossipFonts)
     end
+
+    -- QuestLogDetailFrame (Ventana independiente "Detalles de misión" al clickear desde el tracker)
+    if QuestLogDetailFrame and not skinned.QuestLogDetailFrame then
+        skinned.QuestLogDetailFrame = true
+        SK:HideNamedObject("QuestLogDetailFramePortrait")
+        SK:StripFrameTextures(QuestLogDetailFrame)
+        if QuestLogDetailScrollFrame then SK:StripFrameTextures(QuestLogDetailScrollFrame) end
+        if QuestLogDetailScrollChildFrame then SK:StripFrameTextures(QuestLogDetailScrollChildFrame) end
+
+        local dBg = CreateFrame("Frame", nil, QuestLogDetailFrame)
+        dBg:SetPoint("TOPLEFT", QuestLogDetailFrame, "TOPLEFT", 10, -12)
+        if QuestLogDetailFrameCloseButton then
+            dBg:SetPoint("TOPRIGHT", QuestLogDetailFrameCloseButton, "TOPRIGHT", -2, -2)
+        else
+            dBg:SetPoint("TOPRIGHT", QuestLogDetailFrame, "TOPRIGHT", -6, -12)
+        end
+        dBg:SetPoint("BOTTOM", QuestLogDetailFrame, "BOTTOM", 0, 6)
+        dBg:SetFrameLevel(math.max(0, QuestLogDetailFrame:GetFrameLevel()))
+        AkameUI:CreateBackdrop(dBg, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+        local dAcc = AkameUI:CreateSolidTexture(dBg, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
+        dAcc:SetPoint("TOPLEFT", 1, -1)
+        dAcc:SetPoint("TOPRIGHT", -1, -1)
+        dAcc:SetHeight(2)
+        dBg.topAccent = dAcc
+        QuestLogDetailFrame._akamePanelBg = dBg
+
+        SK:SkinCloseButton(QuestLogDetailFrameCloseButton, dBg, -4, -4)
+        if QuestLogDetailTitleText then
+            AkameUI:SetFont(QuestLogDetailTitleText, 12, "OUTLINE", true)
+            QuestLogDetailTitleText:SetTextColor(1.0, 0.84, 0.28)
+        end
+        if QuestLogDetailScrollFrame then
+            local dCard = CreateFrame("Frame", nil, QuestLogDetailScrollFrame)
+            dCard:SetPoint("TOPLEFT", -4, 4)
+            dCard:SetPoint("BOTTOMRIGHT", 22, -4)
+            dCard:SetFrameLevel(math.max(0, QuestLogDetailScrollFrame:GetFrameLevel() - 1))
+            AkameUI:CreateBackdrop(dCard, { 0.062, 0.066, 0.094, 0.95 }, AkameUI.Colors.border, 1)
+        end
+        if QuestLogDetailScrollFrameScrollBar then SK:SkinScrollBar(QuestLogDetailScrollFrameScrollBar) end
+
+        local function RefreshQuestDetailButtons()
+            for _, ch in ipairs({ QuestLogDetailFrame:GetChildren() }) do
+                if ch and ch:GetObjectType() == "Button" and ch ~= QuestLogDetailFrameCloseButton then
+                    local cn = ch:GetName() or ""
+                    if not cn:find("CloseButton", 1, true) then
+                        SK:SkinButton(ch)
+                    end
+                end
+            end
+            RecolorQuestAndGossipFonts()
+        end
+        RefreshQuestDetailButtons()
+        QuestLogDetailFrame:HookScript("OnShow", RefreshQuestDetailButtons)
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -1453,6 +1507,212 @@ local function SkinCoreGamePanels()
         SK:SkinButton(LFDDungeonReadyDialogEnterDungeonButton)
         SK:SkinButton(LFDDungeonReadyDialogLeaveQueueButton)
     end
+
+    -- LootFrame (Botín)
+    if LootFrame and not skinned.LootFrame then
+        skinned.LootFrame = true
+        SK:HideNamedObject("LootFramePortraitOverlay")
+        SK:StripFrameTextures(LootFrame)
+        local pBg = SK:CreatePanelBackdrop(LootFrame, 12, -12, -62, 14)
+        SK:SkinCloseButton(LootCloseButton, pBg, -4, -4)
+        SK:SkinArrowButton(LootFrameUpButton, "<")
+        SK:SkinArrowButton(LootFrameDownButton, ">")
+        for i = 1, LOOTFRAME_NUMBUTTONS or 4 do
+            local lb = _G["LootButton" .. i]
+            if lb then
+                SK:HideNamedObject("LootButton" .. i .. "NameFrame")
+                local ic = _G["LootButton" .. i .. "IconTexture"]
+                if ic then AkameUI:SkinIcon(ic) end
+                AkameUI:CreateBackdrop(lb, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+            end
+        end
+    end
+
+    -- TradeFrame (Comercio entre jugadores)
+    if TradeFrame and not skinned.TradeFrame then
+        skinned.TradeFrame = true
+        SK:HideNamedObject("TradeFramePlayerPortrait")
+        SK:HideNamedObject("TradeFrameRecipientPortrait")
+        SK:StripFrameTextures(TradeFrame)
+        local pBg = SK:CreatePanelBackdrop(TradeFrame, 10, -12, -31, 66)
+        SK:SkinCloseButton(TradeFrameCloseButton, pBg, -4, -4)
+        SK:SkinButton(TradeFrameTradeButton)
+        SK:SkinButton(TradeFrameCancelButton)
+        SK:SkinEditBox(TradePlayerInputMoneyFrameGold)
+        SK:SkinEditBox(TradePlayerInputMoneyFrameSilver)
+        SK:SkinEditBox(TradePlayerInputMoneyFrameCopper)
+        for i = 1, 7 do
+            for _, pfx in ipairs({ "TradePlayerItem", "TradeRecipientItem" }) do
+                local btn = _G[pfx .. i .. "ItemButton"]
+                SK:HideNamedObject(pfx .. i .. "SlotTexture")
+                SK:HideNamedObject(pfx .. i .. "NameFrame")
+                if btn then
+                    if btn.SetNormalTexture then btn:SetNormalTexture("") end
+                    local ic = _G[pfx .. i .. "ItemButtonIconTexture"]
+                    if ic then AkameUI:SkinIcon(ic) end
+                    AkameUI:CreateBackdrop(btn, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+                end
+            end
+        end
+    end
+
+    -- TaxiFrame (Maestro de Vuelo)
+    if TaxiFrame and not skinned.TaxiFrame then
+        skinned.TaxiFrame = true
+        SK:HideNamedObject("TaxiPortrait")
+        SK:StripFrameTextures(TaxiFrame)
+        local pBg = SK:CreatePanelBackdrop(TaxiFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(TaxiCloseButton, pBg, -4, -4)
+    end
+
+    -- BankFrame (Banco Personal)
+    if BankFrame and not skinned.BankFrame then
+        skinned.BankFrame = true
+        SK:HideNamedObject("BankPortraitTexture")
+        SK:StripFrameTextures(BankFrame)
+        local pBg = SK:CreatePanelBackdrop(BankFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(BankCloseButton, pBg, -4, -4)
+        SK:SkinButton(BankFramePurchaseButton)
+        for i = 1, 28 do
+            local btn = _G["BankFrameItem" .. i]
+            if btn then
+                if btn.SetNormalTexture then btn:SetNormalTexture("") end
+                local ic = _G["BankFrameItem" .. i .. "IconTexture"]
+                if ic then AkameUI:SkinIcon(ic) end
+                AkameUI:CreateBackdrop(btn, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+            end
+        end
+        for i = 1, 7 do
+            local bag = _G["BankFrameBag" .. i]
+            if bag then
+                if bag.SetNormalTexture then bag:SetNormalTexture("") end
+                local ic = _G["BankFrameBag" .. i .. "IconTexture"]
+                if ic then AkameUI:SkinIcon(ic) end
+                AkameUI:CreateBackdrop(bag, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+            end
+        end
+    end
+
+    -- ItemTextFrame (Libros, Cartas y Pergaminos legibles del mundo)
+    if ItemTextFrame and not skinned.ItemTextFrame then
+        skinned.ItemTextFrame = true
+        SK:HideNamedObject("ItemTextFramePortrait")
+        SK:StripFrameTextures(ItemTextFrame)
+        local pBg = SK:CreatePanelBackdrop(ItemTextFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(ItemTextCloseButton, pBg, -4, -4)
+        SK:CreateInnerCard(ItemTextFrame, pBg, 8, -52, -8, 36)
+        SK:SkinArrowButton(ItemTextPrevPageButton, "<")
+        SK:SkinArrowButton(ItemTextNextPageButton, ">")
+        if ItemTextScrollFrameScrollBar then SK:SkinScrollBar(ItemTextScrollFrameScrollBar) end
+        ItemTextFrame:HookScript("OnShow", function()
+            if ItemTextPageText then ItemTextPageText:SetTextColor(0.92, 0.93, 0.96) end
+            if ItemTextTitleText then ItemTextTitleText:SetTextColor(1.0, 0.84, 0.28) end
+        end)
+    end
+
+    -- TabardFrame (Diseñador de Tabardos)
+    if TabardFrame and not skinned.TabardFrame then
+        skinned.TabardFrame = true
+        SK:HideNamedObject("TabardFramePortrait")
+        SK:StripFrameTextures(TabardFrame)
+        local pBg = SK:CreatePanelBackdrop(TabardFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(TabardFrameCloseButton, pBg, -4, -4)
+        SK:SkinButton(TabardFrameAcceptButton)
+        SK:SkinButton(TabardFrameCancelButton)
+        SK:SkinArrowButton(TabardCharacterModelRotateLeftButton, "<")
+        SK:SkinArrowButton(TabardCharacterModelRotateRightButton, ">")
+        for i = 1, 5 do
+            SK:SkinArrowButton(_G["TabardFrameCustomization" .. i .. "LeftButton"], "<")
+            SK:SkinArrowButton(_G["TabardFrameCustomization" .. i .. "RightButton"], ">")
+        end
+    end
+
+    -- PetitionFrame (Estatutos de Hermandad / Arena)
+    if PetitionFrame and not skinned.PetitionFrame then
+        skinned.PetitionFrame = true
+        SK:HideNamedObject("PetitionFramePortrait")
+        SK:StripFrameTextures(PetitionFrame)
+        local pBg = SK:CreatePanelBackdrop(PetitionFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(PetitionFrameCloseButton, pBg, -4, -4)
+        SK:CreateInnerCard(PetitionFrame, pBg, 8, -52, -8, 36)
+        SK:SkinButton(PetitionFrameSignButton)
+        SK:SkinButton(PetitionFrameRequestButton)
+        SK:SkinButton(PetitionFrameRenameButton)
+        SK:SkinButton(PetitionFrameCancelButton)
+    end
+
+    -- PetStableFrame (Establo de Mascotas)
+    if PetStableFrame and not skinned.PetStableFrame then
+        skinned.PetStableFrame = true
+        SK:HideNamedObject("PetStableFramePortrait")
+        SK:StripFrameTextures(PetStableFrame)
+        local pBg = SK:CreatePanelBackdrop(PetStableFrame, 10, -12, -31, 74)
+        SK:SkinCloseButton(PetStableFrameCloseButton, pBg, -4, -4)
+        SK:SkinButton(PetStablePurchaseButton)
+        SK:SkinArrowButton(PetStableModelRotateLeftButton, "<")
+        SK:SkinArrowButton(PetStableModelRotateRightButton, ">")
+    end
+
+    -- LFRParentFrame (Buscador de Bandas)
+    if LFRParentFrame and not skinned.LFRParentFrame then
+        skinned.LFRParentFrame = true
+        SK:HideNamedObject("LFRParentFramePortrait")
+        SK:StripFrameTextures(LFRParentFrame)
+        if LFRQueueFrame then SK:StripFrameTextures(LFRQueueFrame) end
+        if LFRBrowseFrame then SK:StripFrameTextures(LFRBrowseFrame) end
+        local pBg = SK:CreatePanelBackdrop(LFRParentFrame, 8, -12, -4, 4)
+        SK:SkinCloseButton(LFRParentFrameCloseButton, pBg, -4, -4)
+        SK:SkinButton(LFRQueueFrameFindGroupButton)
+        SK:SkinButton(LFRQueueFrameAcceptCommentButton)
+        SK:SkinButton(LFRBrowseFrameSendMessageButton)
+        SK:SkinButton(LFRBrowseFrameInviteButton)
+        SK:SkinButton(LFRBrowseFrameRefreshButton)
+        SK:SkinDropDown(LFRBrowseFrameRaidDropDown)
+        for i = 1, 2 do
+            if _G["LFRParentFrameTab" .. i] then SK:SkinBottomTab(_G["LFRParentFrameTab" .. i]) end
+        end
+    end
+
+    -- ColorPickerFrame, StackSplitFrame e ItemRefTooltip
+    if ColorPickerFrame and not skinned.ColorPickerFrame then
+        skinned.ColorPickerFrame = true
+        SK:StripFrameTextures(ColorPickerFrame)
+        AkameUI:CreateBackdrop(ColorPickerFrame, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+        SK:SkinButton(ColorPickerOkayButton)
+        SK:SkinButton(ColorPickerCancelButton)
+    end
+    if StackSplitFrame and not skinned.StackSplitFrame then
+        skinned.StackSplitFrame = true
+        SK:StripFrameTextures(StackSplitFrame)
+        AkameUI:CreateBackdrop(StackSplitFrame, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+        SK:SkinButton(StackSplitOkayButton)
+        SK:SkinButton(StackSplitCancelButton)
+    end
+    if ItemRefTooltip and not skinned.ItemRefTooltip then
+        skinned.ItemRefTooltip = true
+        AkameUI:CreateBackdrop(ItemRefTooltip, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+        if ItemRefCloseButton then SK:SkinCloseButton(ItemRefCloseButton, ItemRefTooltip, -4, -4) end
+    end
+
+    -- Opciones del Juego (VideoOptionsFrame, InterfaceOptionsFrame, AudioOptionsFrame)
+    for _, optName in ipairs({ "VideoOptionsFrame", "InterfaceOptionsFrame", "AudioOptionsFrame" }) do
+        local opt = _G[optName]
+        if opt and not skinned[optName] then
+            skinned[optName] = true
+            SK:HideNamedObject(optName .. "Header")
+            SK:StripFrameTextures(opt)
+            AkameUI:CreateBackdrop(opt, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+            for _, sfx in ipairs({ "Okay", "Cancel", "Defaults", "Apply" }) do
+                if _G[optName .. sfx] then SK:SkinButton(_G[optName .. sfx]) end
+            end
+            for _, panelSfx in ipairs({ "CategoryFrame", "PanelContainer", "AddOns" }) do
+                local sub = _G[optName .. panelSfx]
+                if sub then
+                    AkameUI:CreateBackdrop(sub, { 0.055, 0.058, 0.085, 0.92 }, AkameUI.Colors.border, 1)
+                end
+            end
+        end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -1747,6 +2007,129 @@ local function SkinMacroUI()
     end
 end
 
+local function SkinAuctionUI()
+    if not AuctionFrame or skinned.AuctionFrame then return end
+    skinned.AuctionFrame = true
+    SK:HideNamedObject("AuctionPortraitTexture")
+    SK:StripFrameTextures(AuctionFrame)
+    local pBg = SK:CreatePanelBackdrop(AuctionFrame, 10, -12, 0, 8)
+    SK:SkinCloseButton(AuctionFrameCloseButton, pBg, -4, -4)
+    for _, b in ipairs({
+        "BrowseSearchButton", "BrowseResetButton", "BrowseBidButton", "BrowseBuyoutButton", "BrowseCloseButton",
+        "BidBidButton", "BidBuyoutButton", "BidCloseButton",
+        "AuctionsCreateAuctionButton", "AuctionsCancelAuctionButton", "AuctionsCloseButton",
+    }) do
+        if _G[b] then SK:SkinButton(_G[b]) end
+    end
+    for _, eb in ipairs({ "BrowseName", "BrowseMinLevel", "BrowseMaxLevel", "BrowseBidPriceGold", "BrowseBidPriceSilver", "BrowseBidPriceCopper" }) do
+        if _G[eb] then SK:SkinEditBox(_G[eb]) end
+    end
+    if BrowseDropDown then SK:SkinDropDown(BrowseDropDown) end
+    if IsUsableCheckButton then SK:SkinCheckBox(IsUsableCheckButton) end
+    if ShowOnPlayerCheckButton then SK:SkinCheckBox(ShowOnPlayerCheckButton) end
+    for _, sb in ipairs({ "BrowseFilterScrollFrameScrollBar", "BrowseScrollFrameScrollBar", "BidScrollFrameScrollBar", "AuctionsScrollFrameScrollBar" }) do
+        if _G[sb] then SK:SkinScrollBar(_G[sb]) end
+    end
+    for i = 1, 3 do
+        if _G["AuctionFrameTab" .. i] then SK:SkinBottomTab(_G["AuctionFrameTab" .. i]) end
+    end
+end
+
+local function SkinGuildBankUI()
+    if not GuildBankFrame or skinned.GuildBankFrame then return end
+    skinned.GuildBankFrame = true
+    SK:StripFrameTextures(GuildBankFrame)
+    local pBg = SK:CreatePanelBackdrop(GuildBankFrame, 10, -12, -10, 6)
+    if GuildBankFrameCloseButton then SK:SkinCloseButton(GuildBankFrameCloseButton, pBg, -4, -4) end
+    SK:SkinButton(GuildBankFrameDepositButton)
+    SK:SkinButton(GuildBankFrameWithdrawButton)
+    SK:SkinButton(GuildBankInfoSaveButton)
+    SK:SkinButton(GuildBankFramePurchaseButton)
+    for i = 1, 4 do
+        if _G["GuildBankFrameTab" .. i] then SK:SkinBottomTab(_G["GuildBankFrameTab" .. i]) end
+    end
+end
+
+local function SkinCalendarUI()
+    if not CalendarFrame or skinned.CalendarFrame then return end
+    skinned.CalendarFrame = true
+    SK:StripFrameTextures(CalendarFrame)
+    local pBg = SK:CreatePanelBackdrop(CalendarFrame, 4, -4, -4, 4)
+    SK:SkinCloseButton(CalendarCloseButton, pBg, -4, -4)
+    SK:SkinArrowButton(CalendarPrevMonthButton, "<")
+    SK:SkinArrowButton(CalendarNextMonthButton, ">")
+    if CalendarViewEventFrame then
+        SK:StripFrameTextures(CalendarViewEventFrame)
+        AkameUI:CreateBackdrop(CalendarViewEventFrame, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+        SK:SkinCloseButton(CalendarViewEventCloseButton, CalendarViewEventFrame, -4, -4)
+    end
+    if CalendarCreateEventFrame then
+        SK:StripFrameTextures(CalendarCreateEventFrame)
+        AkameUI:CreateBackdrop(CalendarCreateEventFrame, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+        SK:SkinCloseButton(CalendarCreateEventCloseButton, CalendarCreateEventFrame, -4, -4)
+        SK:SkinButton(CalendarCreateEventCreateButton)
+    end
+end
+
+local function SkinGlyphUI()
+    if not GlyphFrame or skinned.GlyphFrame then return end
+    skinned.GlyphFrame = true
+    SK:StripFrameTextures(GlyphFrame)
+    if GlyphFrameBackground then GlyphFrameBackground:SetAlpha(0.25) end
+end
+
+local function SkinBarberShopUI()
+    if not BarberShopFrame or skinned.BarberShopFrame then return end
+    skinned.BarberShopFrame = true
+    SK:StripFrameTextures(BarberShopFrame)
+    AkameUI:CreateBackdrop(BarberShopFrame, AkameUI.Colors.bg, AkameUI.Colors.accent, 1)
+    SK:SkinButton(BarberShopFrameOkayButton)
+    SK:SkinButton(BarberShopFrameCancelButton)
+    SK:SkinButton(BarberShopFrameResetButton)
+    for i = 1, 4 do
+        SK:SkinArrowButton(_G["BarberShopFrameSelector" .. i .. "Prev"], "<")
+        SK:SkinArrowButton(_G["BarberShopFrameSelector" .. i .. "Next"], ">")
+    end
+end
+
+local function SkinTimeManagerUI()
+    if not TimeManagerFrame or skinned.TimeManagerFrame then return end
+    skinned.TimeManagerFrame = true
+    SK:StripFrameTextures(TimeManagerFrame)
+    local pBg = SK:CreatePanelBackdrop(TimeManagerFrame, 4, -4, -40, 4)
+    SK:SkinCloseButton(TimeManagerCloseButton, pBg, -4, -4)
+    SK:SkinCheckBox(TimeManagerMilitaryTimeCheck)
+    SK:SkinCheckBox(TimeManagerLocalTimeCheck)
+    SK:SkinCheckBox(TimeManagerAlarmEnabledButton)
+    SK:SkinDropDown(TimeManagerAlarmHourDropDown)
+    SK:SkinDropDown(TimeManagerAlarmMinuteDropDown)
+    SK:SkinDropDown(TimeManagerAlarmAMPMDropDown)
+    SK:SkinEditBox(TimeManagerAlarmMessageEditBox)
+end
+
+local function SkinBindingUI()
+    if not KeyBindingFrame or skinned.KeyBindingFrame then return end
+    skinned.KeyBindingFrame = true
+    SK:StripFrameTextures(KeyBindingFrame)
+    local pBg = SK:CreatePanelBackdrop(KeyBindingFrame, 4, -4, -4, 4)
+    for _, b in ipairs({ "KeyBindingFrameDefaultButton", "KeyBindingFrameUnbindButton", "KeyBindingFrameOkayButton", "KeyBindingFrameCancelButton" }) do
+        if _G[b] then SK:SkinButton(_G[b]) end
+    end
+    if KeyBindingFrameCharacterButton then SK:SkinCheckBox(KeyBindingFrameCharacterButton) end
+    if KeyBindingFrameScrollFrameScrollBar then SK:SkinScrollBar(KeyBindingFrameScrollFrameScrollBar) end
+end
+
+local function SkinItemSocketingUI()
+    if not ItemSocketingFrame or skinned.ItemSocketingFrame then return end
+    skinned.ItemSocketingFrame = true
+    SK:HideNamedObject("ItemSocketingFramePortrait")
+    SK:StripFrameTextures(ItemSocketingFrame)
+    local pBg = SK:CreatePanelBackdrop(ItemSocketingFrame, 10, -12, -31, 74)
+    SK:SkinCloseButton(ItemSocketingCloseButton, pBg, -4, -4)
+    SK:SkinButton(ItemSocketingSocketButton)
+    if ItemSocketingScrollFrameScrollBar then SK:SkinScrollBar(ItemSocketingScrollFrameScrollBar) end
+end
+
 -------------------------------------------------------------------------------
 -- 7. Orquestación, Eventos y Ciclo de Vida
 -------------------------------------------------------------------------------
@@ -1764,9 +2147,24 @@ function SK:ApplyAll()
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_TradeSkillUI") then SafeRun("TradeSkillUI", SkinTradeSkillUI) end
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_AchievementUI") then SafeRun("AchievementUI", SkinAchievementUI) end
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_MacroUI") then SafeRun("MacroUI", SkinMacroUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_AuctionUI") then SafeRun("AuctionUI", SkinAuctionUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_GuildBankUI") then SafeRun("GuildBankUI", SkinGuildBankUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_Calendar") then SafeRun("CalendarUI", SkinCalendarUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_GlyphUI") then SafeRun("GlyphUI", SkinGlyphUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_BarbershopUI") then SafeRun("BarberShopUI", SkinBarberShopUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_TimeManager") then SafeRun("TimeManagerUI", SkinTimeManagerUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_BindingUI") then SafeRun("BindingUI", SkinBindingUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_ItemSocketingUI") then SafeRun("ItemSocketingUI", SkinItemSocketingUI) end
 
     -- Refrescar acento del tema activo en los paneles ya estilizados
-    for _, f in ipairs({ CharacterFrame, SpellBookFrame, GossipFrame, QuestFrame, QuestLogFrame, FriendsFrame, MerchantFrame, MailFrame, DressUpFrame, LFDParentFrame, HelpFrame, WorldMapFrame, AchievementFrame, PlayerTalentFrame, InspectFrame, ClassTrainerFrame, TradeSkillFrame, MacroFrame }) do
+    for _, f in ipairs({
+        CharacterFrame, SpellBookFrame, GossipFrame, QuestFrame, QuestLogFrame, QuestLogDetailFrame,
+        FriendsFrame, MerchantFrame, MailFrame, DressUpFrame, LFDParentFrame, LFRParentFrame,
+        HelpFrame, WorldMapFrame, LootFrame, TradeFrame, TaxiFrame, BankFrame, ItemTextFrame,
+        TabardFrame, PetitionFrame, PetStableFrame, AchievementFrame, PlayerTalentFrame,
+        InspectFrame, ClassTrainerFrame, TradeSkillFrame, MacroFrame, AuctionFrame,
+        GuildBankFrame, CalendarFrame, TimeManagerFrame, KeyBindingFrame, ItemSocketingFrame,
+    }) do
         if f and f._akamePanelBg and f._akamePanelBg.topAccent then
             f._akamePanelBg.topAccent:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
         end
@@ -1817,6 +2215,14 @@ function SK:Init()
             elseif arg1 == "Blizzard_TradeSkillUI" then SafeRun("TradeSkillUI", SkinTradeSkillUI)
             elseif arg1 == "Blizzard_AchievementUI" then SafeRun("AchievementUI", SkinAchievementUI)
             elseif arg1 == "Blizzard_MacroUI" then SafeRun("MacroUI", SkinMacroUI)
+            elseif arg1 == "Blizzard_AuctionUI" then SafeRun("AuctionUI", SkinAuctionUI)
+            elseif arg1 == "Blizzard_GuildBankUI" then SafeRun("GuildBankUI", SkinGuildBankUI)
+            elseif arg1 == "Blizzard_Calendar" then SafeRun("CalendarUI", SkinCalendarUI)
+            elseif arg1 == "Blizzard_GlyphUI" then SafeRun("GlyphUI", SkinGlyphUI)
+            elseif arg1 == "Blizzard_BarbershopUI" then SafeRun("BarberShopUI", SkinBarberShopUI)
+            elseif arg1 == "Blizzard_TimeManager" then SafeRun("TimeManagerUI", SkinTimeManagerUI)
+            elseif arg1 == "Blizzard_BindingUI" then SafeRun("BindingUI", SkinBindingUI)
+            elseif arg1 == "Blizzard_ItemSocketingUI" then SafeRun("ItemSocketingUI", SkinItemSocketingUI)
             end
         elseif event == "PLAYER_EQUIPMENT_CHANGED" or (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
             if CharacterFrame and CharacterFrame:IsShown() then
