@@ -283,19 +283,37 @@ function SK:SkinScrollBar(sb)
     sb._akameScrollSkinned = true
     local n = sb:GetName()
     self:StripFrameTextures(sb)
+    local parent = sb:GetParent()
+    if parent then
+        local pn = parent:GetName()
+        if pn then
+            for _, sfx in ipairs({ "Top", "Middle", "Bottom", "ScrollBarTop", "ScrollBarMiddle", "ScrollBarBottom", "Track", "BG", "Background" }) do
+                self:HideNamedObject(pn .. sfx)
+            end
+        end
+        for _, reg in ipairs({ parent:GetRegions() }) do
+            if reg and reg:GetObjectType() == "Texture" then
+                local t = tostring(reg:GetTexture() or ""):lower()
+                if t:find("scrollbar", 1, true) or t:find("paperdollinfo", 1, true) or t:find("class-trainer", 1, true) or t:find("ui-scrollbar", 1, true) then
+                    reg:SetTexture(nil)
+                    reg:SetAlpha(0)
+                end
+            end
+        end
+    end
     if n then
         for _, sfx in ipairs({ "Track", "BG", "Top", "Middle", "Bottom", "ScrollBarTop", "ScrollBarMiddle", "ScrollBarBottom" }) do
             self:HideNamedObject(n .. sfx)
         end
         local up = _G[n .. "ScrollUpButton"]
         local dn = _G[n .. "ScrollDownButton"]
-        if up then self:SkinArrowButton(up, "^"); up:SetSize(15, 15) end
-        if dn then self:SkinArrowButton(dn, "v"); dn:SetSize(15, 15) end
+        if up then self:SkinArrowButton(up, "^"); up:SetSize(14, 14) end
+        if dn then self:SkinArrowButton(dn, "v"); dn:SetSize(14, 14) end
         local thumb = _G[n .. "ThumbTexture"] or (sb.GetThumbTexture and sb:GetThumbTexture())
         if thumb then
             thumb:SetTexture(AkameUI.Media.SOLID)
-            thumb:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.75)
-            thumb:SetSize(10, 22)
+            thumb:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.80)
+            thumb:SetSize(8, 18)
         end
     end
 end
@@ -611,6 +629,12 @@ local function SkinCharacterFrame()
     -- SkillFrame (Barras de Habilidades y Profesiones Planas)
     if SkillFrame then
         SK:StripFrameTextures(SkillFrame)
+        if SkillFrameExpandButtonFrame then
+            SK:StripFrameTextures(SkillFrameExpandButtonFrame)
+            SK:HideNamedObject("SkillFrameExpandTabLeft")
+            SK:HideNamedObject("SkillFrameExpandTabMiddle")
+            SK:HideNamedObject("SkillFrameExpandTabRight")
+        end
         if SkillListScrollFrameScrollBar then SK:SkinScrollBar(SkillListScrollFrameScrollBar) end
         if SkillDetailScrollFrameScrollBar then SK:SkinScrollBar(SkillDetailScrollFrameScrollBar) end
         if SkillFrameCancelButton then SK:SkinButton(SkillFrameCancelButton) end
@@ -691,11 +715,11 @@ local function SkinSpellBookFrame()
     SK:HideNamedObject("SpellBookPage1")
     SK:HideNamedObject("SpellBookPage2")
 
-    local panelBg = SK:CreatePanelBackdrop(SpellBookFrame, 10, -12, -31, 73)
+    local panelBg = SK:CreatePanelBackdrop(SpellBookFrame, 10, -12, -31, 82)
     SK:SkinCloseButton(SpellBookCloseButton, panelBg, -4, -4)
 
-    -- Tarjeta interior pizarra oscura detrás de los 12 hechizos
-    local pageCard = SK:CreateInnerCard(SpellBookFrame, panelBg, 8, -58, -8, 36)
+    -- Tarjeta interior pizarra oscura detrás de los 12 hechizos (dejando aire limpio arriba de < Ant. / Sig. >)
+    local pageCard = SK:CreateInnerCard(SpellBookFrame, panelBg, 8, -58, -8, 34)
     pageCard:SetFrameLevel(math.max(1, panelBg:GetFrameLevel() + 1))
 
     if SpellBookTitleText then
@@ -991,10 +1015,22 @@ local function SkinCoreGamePanels()
             "WhoFrameWhoButton", "WhoFrameAddFriendButton", "WhoFrameGroupInviteButton",
             "GuildFrameControlButton", "GuildFrameAddMemberButton", "GuildFrameGuildInformationButton",
             "RaidFrameConvertToRaidButton", "RaidFrameRaidInfoButton",
+            "RaidFrameRaidBrowserButton", "RaidFrameNotInRaidRaidBrowserButton",
+            "ChannelFrameNewButton",
         }) do
             if _G[b] then SK:SkinButton(_G[b]) end
         end
-        for _, sb in ipairs({ "FriendsFrameFriendsScrollFrameScrollBar", "WhoListScrollFrameScrollBar", "GuildListScrollFrameScrollBar" }) do
+        if ChannelFrameVerticalBar then SK:HideNamedObject(ChannelFrameVerticalBar) end
+        for i = 1, MAX_DISPLAY_CHANNEL_BUTTONS or 22 do
+            local cb = _G["ChannelButton" .. i]
+            if cb then
+                SK:HideNamedObject("ChannelButton" .. i .. "NormalTexture")
+                if cb.SetNormalTexture then cb:SetNormalTexture("") end
+                SK:StripFrameTextures(cb)
+                AkameUI:CreateBackdrop(cb, { 0.062, 0.066, 0.094, 0.90 }, AkameUI.Colors.border, 1)
+            end
+        end
+        for _, sb in ipairs({ "FriendsFrameFriendsScrollFrameScrollBar", "WhoListScrollFrameScrollBar", "GuildListScrollFrameScrollBar", "ChannelListScrollFrameScrollBar", "ChannelRosterScrollFrameScrollBar" }) do
             if _G[sb] then SK:SkinScrollBar(_G[sb]) end
         end
         for i = 1, 4 do
@@ -1029,7 +1065,11 @@ local function SkinCoreGamePanels()
             AkameUI:SetFont(WhoFrameTotals, 10, "OUTLINE", false)
             WhoFrameTotals:SetTextColor(0.95, 0.84, 0.35)
         end
-        if FriendsFrameStatusDropDown then SK:SkinDropDown(FriendsFrameStatusDropDown) end
+        if FriendsFrameStatusDropDown then
+            SK:SkinDropDown(FriendsFrameStatusDropDown)
+            FriendsFrameStatusDropDown:ClearAllPoints()
+            FriendsFrameStatusDropDown:SetPoint("TOPLEFT", FriendsTabHeader or FriendsFrame, "TOPLEFT", 6, -4)
+        end
         if WhoFrameDropDown then
             SK:SkinDropDown(WhoFrameDropDown)
             WhoFrameDropDown:SetPoint("TOPLEFT", WhoFrameColumnHeader2 or WhoFrame, "TOPLEFT", -14, 1)
@@ -1157,20 +1197,47 @@ local function SkinCoreGamePanels()
         SK:StripFrameTextures(HelpFrame)
         if KnowledgeBaseFrame then SK:StripFrameTextures(KnowledgeBaseFrame) end
         if KnowledgeBaseFrameHeader then SK:StripFrameTextures(KnowledgeBaseFrameHeader) end
+        -- Ocultar barras divisoras metálicas y títulos duplicados en HelpFrame/KnowledgeBaseFrame
+        for _, div in ipairs({
+            "HelpFrameHeader", "KnowledgeBaseFrameDivider1", "KnowledgeBaseFrameDivider2",
+            "KnowledgeBaseFrameDivider3", "KnowledgeBaseFrameTopDivider", "KnowledgeBaseFrameBottomDivider",
+            "KnowledgeBaseFrameDivider", "KnowledgeBaseFrameDividerLeft", "KnowledgeBaseFrameDividerRight",
+        }) do
+            SK:HideNamedObject(div)
+        end
+        -- Evitar textos de título solapados ("Atención al cliente" + "Ayuda básica")
+        if HelpFrameHeader and HelpFrameHeader.Hide then HelpFrameHeader:Hide() end
+        for _, reg in ipairs({ HelpFrame:GetRegions() }) do
+            if reg and reg:GetObjectType() == "FontString" then
+                local txt = tostring(reg:GetText() or "")
+                if txt:find("Atenci", 1, true) or txt:find("Customer", 1, true) then
+                    reg:SetText("")
+                    reg:Hide()
+                end
+            end
+        end
+
         local pBg = SK:CreatePanelBackdrop(HelpFrame, 6, -6, -6, 6)
         SK:SkinCloseButton(HelpFrameCloseButton, pBg, -4, -4)
-        for _, b in ipairs({
-            "HelpFrameOpenTicket", "HelpFrameReportIssue", "HelpFrameReportLag",
-            "HelpFrameStuck", "HelpFrameCancel", "HelpFrameGM_ResponseNeedMoreHelp",
-            "HelpFrameGM_ResponseCancel", "HelpFrameTicketSubmit", "HelpFrameTicketCancel",
-            "KnowledgeBaseFrameSearchButton", "KnowledgeBaseFrameTopIssuesButton",
-            "KnowledgeBaseFrameGMTalk", "KnowledgeBaseFrameReportIssue",
-            "KnowledgeBaseFrameStuck", "KnowledgeBaseFrameLag",
-            "KnowledgeBaseFrameCancel", "KnowledgeBaseFrameTourButton",
-            "KnowledgeBaseFrameAbandonTicket", "KnowledgeBaseFrameEditTicket",
-            "HelpFrameViewResponseButton",
-        }) do
-            if _G[b] then SK:SkinButton(_G[b]) end
+
+        -- Estilizar TODOS los botones hijos de HelpFrame y KnowledgeBaseFrame (incl. "Abrir registro de chat con MJ")
+        for _, container in ipairs({ HelpFrame, KnowledgeBaseFrame }) do
+            if container then
+                for _, ch in ipairs({ container:GetChildren() }) do
+                    if ch and ch:GetObjectType() == "Button" and ch ~= HelpFrameCloseButton then
+                        local cn = ch:GetName() or ""
+                        if not cn:find("CloseButton", 1, true) and not cn:find("DropDown", 1, true) and not cn:find("Next", 1, true) and not cn:find("Prev", 1, true) then
+                            SK:SkinButton(ch)
+                        end
+                    end
+                end
+                for _, reg in ipairs({ container:GetRegions() }) do
+                    if reg and reg:GetObjectType() == "Texture" then
+                        reg:SetTexture(nil)
+                        reg:SetAlpha(0)
+                    end
+                end
+            end
         end
         if KnowledgeBaseFrameEditBox then SK:SkinEditBox(KnowledgeBaseFrameEditBox) end
         if KnowledgeBaseFrameCategoryDropDown then SK:SkinDropDown(KnowledgeBaseFrameCategoryDropDown) end
@@ -1202,11 +1269,9 @@ local function SkinCoreGamePanels()
             if reg and reg:GetObjectType() == "Texture" then
                 local n = (reg:GetName() or ""):lower()
                 local t = tostring(reg:GetTexture() or ""):lower()
-                if not t:find("worldmap\\", 1, true) or n:find("border", 1, true) or t:find("ui%-worldmap", 1, true) or t:find("blackout", 1, true) then
-                    if not n:find("blackout", 1, true) then
-                        reg:SetTexture(nil)
-                        reg:SetAlpha(0)
-                    end
+                if not n:find("blackout", 1, true) and (not t:find("worldmap\\", 1, true) or n:find("border", 1, true) or t:find("ui%-worldmap", 1, true)) then
+                    reg:SetTexture(nil)
+                    reg:SetAlpha(0)
                 end
             end
         end
@@ -1223,8 +1288,6 @@ local function SkinCoreGamePanels()
         end
 
         local wmBg = CreateFrame("Frame", nil, WorldMapFrame)
-        wmBg:SetPoint("TOPLEFT", WorldMapDetailFrame or WorldMapFrame, "TOPLEFT", -6, 66)
-        wmBg:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame or WorldMapFrame, "BOTTOMRIGHT", 6, -28)
         wmBg:SetFrameLevel(math.max(0, (WorldMapDetailFrame and WorldMapDetailFrame:GetFrameLevel() or WorldMapFrame:GetFrameLevel()) - 1))
         AkameUI:CreateBackdrop(wmBg, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
         local acc = AkameUI:CreateSolidTexture(wmBg, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
@@ -1234,6 +1297,34 @@ local function SkinCoreGamePanels()
         wmBg.topAccent = acc
         WorldMapFrame._akamePanelBg = wmBg
 
+        local function LayoutWorldMapChrome()
+            local isMini = (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
+            local hasQuestPane = (not isMini) and WorldMapQuestScrollFrame and WorldMapQuestScrollFrame:IsShown()
+            wmBg:ClearAllPoints()
+            if isMini then
+                wmBg:SetPoint("TOPLEFT", WorldMapDetailFrame or WorldMapFrame, "TOPLEFT", -6, 30)
+                wmBg:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame or WorldMapFrame, "BOTTOMRIGHT", 6, -24)
+            elseif hasQuestPane and WorldMapPositioningGuide then
+                wmBg:SetPoint("TOPLEFT", WorldMapPositioningGuide, "TOPLEFT", 0, 0)
+                wmBg:SetPoint("BOTTOMRIGHT", WorldMapPositioningGuide, "BOTTOMRIGHT", 0, 0)
+            else
+                wmBg:SetPoint("TOPLEFT", WorldMapDetailFrame or WorldMapFrame, "TOPLEFT", -6, 66)
+                wmBg:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame or WorldMapFrame, "BOTTOMRIGHT", 6, -28)
+            end
+            if WorldMapFrameCloseButton then
+                WorldMapFrameCloseButton:ClearAllPoints()
+                WorldMapFrameCloseButton:SetPoint("TOPRIGHT", wmBg, "TOPRIGHT", -4, -4)
+            end
+            if WorldMapFrameSizeDownButton and WorldMapFrameCloseButton then
+                WorldMapFrameSizeDownButton:ClearAllPoints()
+                WorldMapFrameSizeDownButton:SetPoint("RIGHT", WorldMapFrameCloseButton, "LEFT", -4, 0)
+            end
+            if WorldMapFrameSizeUpButton and WorldMapFrameCloseButton then
+                WorldMapFrameSizeUpButton:ClearAllPoints()
+                WorldMapFrameSizeUpButton:SetPoint("RIGHT", WorldMapFrameCloseButton, "LEFT", -4, 0)
+            end
+        end
+
         SK:SkinCloseButton(WorldMapFrameCloseButton, wmBg, -4, -4)
         if WorldMapFrameSizeDownButton then SK:SkinArrowButton(WorldMapFrameSizeDownButton, "-") end
         if WorldMapFrameSizeUpButton then SK:SkinArrowButton(WorldMapFrameSizeUpButton, "+") end
@@ -1242,10 +1333,20 @@ local function SkinCoreGamePanels()
         if WorldMapZoneDropDown then SK:SkinDropDown(WorldMapZoneDropDown) end
         if WorldMapZoneMinimapDropDown then SK:SkinDropDown(WorldMapZoneMinimapDropDown) end
         if WorldMapTrackQuest then SK:SkinCheckBox(WorldMapTrackQuest) end
+        if WorldMapQuestShowObjectives then SK:SkinCheckBox(WorldMapQuestShowObjectives) end
+        for _, sbName in ipairs({ "WorldMapQuestScrollFrameScrollBar", "WorldMapQuestDetailScrollFrameScrollBar", "WorldMapQuestRewardScrollFrameScrollBar" }) do
+            if _G[sbName] then SK:SkinScrollBar(_G[sbName]) end
+        end
         if WorldMapFrameTitle then
             AkameUI:SetFont(WorldMapFrameTitle, 12, "OUTLINE", true)
             WorldMapFrameTitle:SetTextColor(0.98, 0.98, 1.0)
         end
+
+        LayoutWorldMapChrome()
+        WorldMapFrame:HookScript("OnShow", LayoutWorldMapChrome)
+        if WorldMap_ToggleSizeDown then hooksecurefunc("WorldMap_ToggleSizeDown", LayoutWorldMapChrome) end
+        if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
+        if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
     end
 
     -- PVPParentFrame / PVPFrame
