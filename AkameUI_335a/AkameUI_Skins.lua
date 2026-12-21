@@ -327,10 +327,14 @@ local function UpdateBottomTabAppearance(tab)
         isSel = (SpellBookFrame.bookType == tab.bookType)
     end
     local pill = tab._akamePill
-    local fs = tab._akameFS or (tab.GetFontString and tab:GetFontString())
+    local fs = tab._akameFS or tab.text or (tab.GetFontString and tab:GetFontString())
     if fs and pill then
         fs:ClearAllPoints()
         fs:SetPoint("CENTER", pill, "CENTER", 0, 0)
+    end
+    if tab.text and tab.text ~= fs and pill then
+        tab.text:ClearAllPoints()
+        tab.text:SetPoint("CENTER", pill, "CENTER", 0, 0)
     end
 
     if isSel then
@@ -1706,7 +1710,24 @@ local function SkinAchievementUI()
     end
 
     for i = 1, 3 do
-        if _G["AchievementFrameTab" .. i] then SK:SkinBottomTab(_G["AchievementFrameTab" .. i]) end
+        local at = _G["AchievementFrameTab" .. i]
+        if at then
+            SK:SkinBottomTab(at)
+            at:HookScript("OnClick", function()
+                for j = 1, 3 do
+                    local t = _G["AchievementFrameTab" .. j]
+                    if t and t._akamePill then UpdateBottomTabAppearance(t) end
+                end
+            end)
+        end
+    end
+    if AchievementFrameBaseTab_OnClick then
+        hooksecurefunc("AchievementFrameBaseTab_OnClick", function()
+            for j = 1, 3 do
+                local t = _G["AchievementFrameTab" .. j]
+                if t and t._akamePill then UpdateBottomTabAppearance(t) end
+            end
+        end)
     end
 end
 
@@ -1757,7 +1778,7 @@ function SK:Apply()
 end
 
 function SK:Init()
-    -- Mantener sincronizado el estado activo de todas las pestañas inferiores
+    -- Mantener sincronizado el estado activo y centrado de todas las pestañas inferiores
     if PanelTemplates_UpdateTabs then
         hooksecurefunc("PanelTemplates_UpdateTabs", function(frame)
             if not frame or not frame.GetName then return end
@@ -1769,6 +1790,16 @@ function SK:Init()
                     UpdateBottomTabAppearance(t)
                 end
             end
+        end)
+    end
+    if PanelTemplates_SelectTab then
+        hooksecurefunc("PanelTemplates_SelectTab", function(tab)
+            if tab and tab._akamePill then UpdateBottomTabAppearance(tab) end
+        end)
+    end
+    if PanelTemplates_DeselectTab then
+        hooksecurefunc("PanelTemplates_DeselectTab", function(tab)
+            if tab and tab._akamePill then UpdateBottomTabAppearance(tab) end
         end)
     end
 

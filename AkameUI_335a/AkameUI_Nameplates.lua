@@ -18,13 +18,23 @@ local lastChildCount = 0
 -- Detector de Mobs de Misión (Matar / Drop) para WotLK 3.3.5a (esMX + enUS)
 -------------------------------------------------------------------------------
 local activeQuestTitles = {}
+local activeQuestObjectives = {} -- [questTitle] = { { kind, rem, normDesc, rawDesc }, ... }
 local questKillByNormName = {}
-local questMobTooltipCache = {}
+local questMobTooltipCache = {} -- [mobName] = { questTitle, kind, rem, objIdx } or false
 local questScanTip = nil
+
+local function StripColorCodes(s)
+    if type(s) ~= "string" then return "" end
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return s:gsub("^%s+", ""):gsub("%s+$", "")
+end
 
 local function NormalizeMobKey(s)
     if type(s) ~= "string" then return "" end
-    s = s:lower()
+    s = StripColorCodes(s):lower()
+    -- Quitar prefijo de guión y contador al inicio (ej. "- 1/5 Zombi descerebrado" o "1/5 Zombi descerebrado")
+    s = s:gsub("^%-?%s*%d+%s*/%s*%d+%s+", "")
+    -- Quitar contador al final (ej. "Zombi descerebrado: 1/5")
     s = s:gsub(":%s*%d+%s*/%s*%d+.*$", "")
     s = s:gsub("%s+muert[oa]s?$", "")
     s = s:gsub("%s+asesinad[oa]s?$", "")
@@ -37,14 +47,15 @@ end
 
 local function ScanActiveQuestLog()
     wipe(activeQuestTitles)
+    wipe(activeQuestObjectives)
     wipe(questKillByNormName)
-    wipe(questMobTooltipCache)
 
     local numEntries = GetNumQuestLogEntries and GetNumQuestLogEntries() or 0
     for q = 1, numEntries do
         local title, _, _, _, isHeader, _, isComplete = GetQuestLogTitle(q)
         if title and not isHeader and isComplete ~= 1 then
             activeQuestTitles[title] = true
+            local objs = {}
             local numObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(q) or 0
             for o = 1, numObj do
                 local desc, objType, finished = GetQuestLogLeaderBoard(o, q)
@@ -52,18 +63,50 @@ local function ScanActiveQuestLog()
                     local cur, req = desc:match("(%d+)%s*/%s*(%d+)")
                     cur, req = tonumber(cur) or 0, tonumber(req) or 1
                     local rem = math.max(0, req - cur)
-                    if rem > 0 and (objType == "monster" or objType == "event" or objType == "slay") then
+                    if rem > 0 then
+                        local isKill = (objType == "monster" or objType == "event" or objType == "slay")
                         local key = NormalizeMobKey(desc)
-                        if key ~= "" then
-                            questKillByNormName[key] = { kind = "kill", rem = rem, cur = cur, req = req }
-                            -- Guardar también versión sin 's' final para plurales en español/inglés
+                        objs[o] = { kind = isKill and "kill" or "drop", rem = rem, cur = cur, req = req, norm = key }
+                        if isKill and key ~= "" then
+                            questKillByNormName[key] = objs[o]
                             if key:sub(-1) == "s" and #key > 4 then
-                                questKillByNormName[key:sub(1, -2)] = questKillByNormName[key]
+                                questKillByNormName[key:sub(1, -2)] = objs[o]
                             end
                         end
                     end
                 end
             end
+            activeQuestObjectives[title] = objs
+        end
+    end
+
+    -- Actualizar en vivo las entradas ya cacheadas SIN borrarlas (evita parpadeo al matar/lootear)
+    for mobName, entry in pairs(questMobTooltipCache) do
+        if type(entry) == "table" and entry.questTitle then
+            local objs = activeQuestObjectives[entry.questTitle]
+            local updated = nil
+            if objs then
+                if entry.objIdx and objs[entry.objIdx] then
+                    updated = objs[entry.objIdx]
+                else
+                    for _, oInfo in pairs(objs) do
+                        if oInfo.kind == entry.kind then
+                            updated = oInfo
+                            break
+                        end
+                    end
+                end
+            end
+            if updated and updated.rem > 0 then
+                entry.rem = updated.rem
+                entry.cur = updated.cur
+                entry.req = updated.req
+            else
+                questMobTooltipCache[mobName] = nil
+            end
+        elseif entry == false then
+            -- Limpiar negativos antiguos al cambiar misiones activas
+            questMobTooltipCache[mobName] = nil
         end
     end
 end
@@ -80,24 +123,44 @@ local function ScanUnitQuestTooltip(unit)
     questScanTip:ClearLines()
     questScanTip:SetUnit(unit)
 
-    local foundQuestTitle = false
+    local currentQuest = nil
     local best = nil
     local nLines = questScanTip:NumLines() or 0
     for i = 2, nLines do
         local fs = _G["AkameUI_NPQuestScanTipTextLeft" .. i]
-        local txt = fs and fs:GetText()
-        if txt and txt ~= "" then
+        local raw = fs and fs:GetText()
+        local txt = StripColorCodes(raw or "")
+        if txt ~= "" then
             if activeQuestTitles[txt] then
-                foundQuestTitle = true
-            elseif foundQuestTitle then
+                currentQuest = txt
+            elseif currentQuest then
                 local cur, req = txt:match("(%d+)%s*/%s*(%d+)")
                 if cur and req then
                     cur, req = tonumber(cur), tonumber(req)
                     local rem = req - cur
                     if rem > 0 then
-                        local low = txt:lower()
-                        local isKill = low:find("muert", 1, true) or low:find("slain", 1, true) or low:find("killed", 1, true) or low:find(uName:lower(), 1, true)
-                        best = { kind = isKill and "kill" or "drop", rem = rem, cur = cur, req = req }
+                        local normLine = NormalizeMobKey(txt)
+                        local normUnit = NormalizeMobKey(uName)
+                        local isKill = txt:lower():find("muert", 1, true) or txt:lower():find("slain", 1, true) or txt:lower():find("killed", 1, true) or (normUnit ~= "" and normLine:find(normUnit, 1, true))
+                        local matchedIdx = nil
+                        local objs = activeQuestObjectives[currentQuest]
+                        if objs then
+                            for idx, oInfo in pairs(objs) do
+                                if oInfo.norm == normLine or (oInfo.cur == cur and oInfo.req == req) then
+                                    matchedIdx = idx
+                                    isKill = (oInfo.kind == "kill")
+                                    break
+                                end
+                            end
+                        end
+                        best = {
+                            questTitle = currentQuest,
+                            objIdx = matchedIdx,
+                            kind = isKill and "kill" or "drop",
+                            rem = rem,
+                            cur = cur,
+                            req = req,
+                        }
                         break
                     end
                 end

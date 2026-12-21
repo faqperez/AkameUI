@@ -101,54 +101,163 @@ local function HookTooltips()
 end
 
 -------------------------------------------------------------------------------
--- 2. Movable Skinned Quest Tracker (WatchFrame)
+-- 2. Movable Skinned Quest Tracker (WatchFrame - Obsidian/Crimson Completo)
 -------------------------------------------------------------------------------
 local function SetupQuestTracker()
     if questHolder or not WatchFrame then return end
     questHolder = CreateFrame("Frame", "AkameUI_QuestTrackerHolder", UIParent)
-    questHolder:SetSize(235, 36)
+    questHolder:SetSize(242, 26)
 
     local hdr = CreateFrame("Frame", nil, questHolder)
-    hdr:SetSize(235, 20)
-    hdr:SetPoint("TOP", questHolder, "TOP", 0, 0)
+    hdr:SetSize(242, 22)
+    hdr:SetPoint("TOPLEFT", questHolder, "TOPLEFT", 0, 0)
+    hdr:SetPoint("TOPRIGHT", questHolder, "TOPRIGHT", 0, 0)
     AkameUI:CreateBackdrop(hdr, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
 
-    local acc = AkameUI:CreateSolidTexture(hdr, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.9)
+    local acc = AkameUI:CreateSolidTexture(hdr, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
     acc:SetPoint("TOPLEFT", 1, -1)
     acc:SetPoint("TOPRIGHT", -1, -1)
-    acc:SetHeight(1)
+    acc:SetHeight(2)
 
     local title = hdr:CreateFontString(nil, "OVERLAY")
-    AkameUI:SetFont(title, 10, "OUTLINE", true)
+    AkameUI:SetFont(title, 10.5, "OUTLINE", true)
     title:SetPoint("LEFT", 8, 0)
     title:SetText("MISIONES Y OBJETIVOS")
+    questHolder.titleFS = title
+
+    local collapsed = false
+    local colBtn = CreateFrame("Button", nil, hdr)
+    colBtn:SetSize(16, 16)
+    colBtn:SetPoint("RIGHT", hdr, "RIGHT", -4, 0)
+    AkameUI:CreateBackdrop(colBtn, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+    local colFS = colBtn:CreateFontString(nil, "OVERLAY")
+    AkameUI:SetFont(colFS, 10, "OUTLINE", true)
+    colFS:SetPoint("CENTER", 0, 0)
+    colFS:SetText("-")
+
+    -- Panel Obsidiana envolvente detrás de la lista de misiones
+    local bodyBg = CreateFrame("Frame", nil, questHolder)
+    bodyBg:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 0, -2)
+    bodyBg:SetPoint("TOPRIGHT", hdr, "BOTTOMRIGHT", 0, -2)
+    bodyBg:SetHeight(120)
+    bodyBg:SetFrameLevel(math.max(0, WatchFrame:GetFrameLevel() - 1))
+    AkameUI:CreateBackdrop(bodyBg, { 0.04, 0.04, 0.06, 0.72 }, AkameUI.Colors.border, 1)
+    questHolder.bodyBg = bodyBg
+
+    local isReanchoring = false
+    local function ReanchorWatchFrame()
+        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
+        if InCombatLockdown() or isReanchoring then return end
+        isReanchoring = true
+
+        WatchFrame:SetClampedToScreen(false)
+        WatchFrame:SetMovable(true)
+        if WatchFrame.SetUserPlaced then pcall(WatchFrame.SetUserPlaced, WatchFrame, true) end
+        WatchFrame:ClearAllPoints()
+        WatchFrame:SetPoint("TOPLEFT", bodyBg, "TOPLEFT", 6, -4)
+        WatchFrame:SetPoint("TOPRIGHT", bodyBg, "TOPRIGHT", -6, -4)
+        WatchFrame:SetWidth(230)
+        WatchFrame:SetHeight(420)
+
+        -- Ocultar el encabezado original duplicado de Blizzard ("Objetivos (3)" y botón viejo)
+        if WatchFrameTitle then WatchFrameTitle:SetAlpha(0); WatchFrameTitle:Hide() end
+        if WatchFrameHeader then WatchFrameHeader:SetAlpha(0); WatchFrameHeader:SetHeight(1) end
+        if WatchFrameCollapseExpandButton then WatchFrameCollapseExpandButton:SetAlpha(0); WatchFrameCollapseExpandButton:Hide() end
+        if WatchFrameLines then
+            WatchFrameLines:ClearAllPoints()
+            WatchFrameLines:SetPoint("TOPLEFT", WatchFrame, "TOPLEFT", 0, 0)
+            WatchFrameLines:SetPoint("BOTTOMRIGHT", WatchFrame, "BOTTOMRIGHT", 0, 0)
+        end
+
+        isReanchoring = false
+    end
+
+    local function RefreshQuestTrackerStyle()
+        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
+        ReanchorWatchFrame()
+
+        local numWatched = GetNumQuestWatches and GetNumQuestWatches() or 0
+        title:SetText(numWatched > 0 and ("MISIONES Y OBJETIVOS (" .. numWatched .. ")") or "MISIONES Y OBJETIVOS")
+
+        if collapsed then
+            bodyBg:Hide()
+            if WatchFrameLines then WatchFrameLines:Hide() end
+            return
+        end
+
+        if WatchFrameLines then WatchFrameLines:Show() end
+        local maxBottom = 0
+        if WATCHFRAME_QUESTLINES then
+            for _, line in ipairs(WATCHFRAME_QUESTLINES) do
+                if line and line:IsShown() and line.text then
+                    local isHeader = (line.dash and (line.dash:GetText() == nil or line.dash:GetText() == ""))
+                    AkameUI:SetFont(line.text, isHeader and 10.5 or 9.5, "OUTLINE", isHeader)
+                    if isHeader then
+                        line.text:SetTextColor(1.0, 0.84, 0.28)
+                    end
+                    local topY = WatchFrameLines and WatchFrameLines:GetTop()
+                    local botY = line:GetBottom()
+                    if topY and botY and (topY - botY) > maxBottom then
+                        maxBottom = topY - botY
+                    end
+                end
+            end
+        end
+
+        -- Estilizar iconos de objetos de misión interactivos en el tracker
+        for i = 1, 12 do
+            local ib = _G["WatchFrameItem" .. i]
+            if ib and not ib._akameSkinned then
+                ib._akameSkinned = true
+                local ic = _G["WatchFrameItem" .. i .. "IconTexture"]
+                if ic then AkameUI:SkinIcon(ic) end
+                local nt = _G["WatchFrameItem" .. i .. "NormalTexture"]
+                if nt then nt:SetTexture(nil); nt:SetAlpha(0) end
+                AkameUI:CreateBackdrop(ib, AkameUI.Colors.panel, AkameUI.Colors.accent, 1)
+            end
+        end
+
+        if numWatched > 0 and maxBottom > 10 then
+            bodyBg:SetHeight(math.min(420, maxBottom + 14))
+            bodyBg:Show()
+        else
+            bodyBg:Hide()
+        end
+    end
+
+    colBtn:SetScript("OnClick", function()
+        collapsed = not collapsed
+        colFS:SetText(collapsed and "+" or "-")
+        RefreshQuestTrackerStyle()
+    end)
+
+    -- Interceptar cualquier intento de Blizzard de devolver WatchFrame al borde derecho
+    hooksecurefunc(WatchFrame, "SetPoint", function()
+        if not isReanchoring then
+            ReanchorWatchFrame()
+        end
+    end)
+    if WatchFrame_Update then
+        hooksecurefunc("WatchFrame_Update", RefreshQuestTrackerStyle)
+    end
+    if UIParent_ManageFramePositions then
+        hooksecurefunc("UIParent_ManageFramePositions", RefreshQuestTrackerStyle)
+    end
 
     AkameUI:RegisterMover({
         key = "QuestTracker",
-        label = "Seguimiento Misiones",
+        label = "Misiones y Objetivos",
         frame = questHolder,
-        width = 235,
-        height = 120,
+        width = 242,
+        height = 140,
         defaultPoint = "TOPRIGHT",
         defaultX = -20,
         defaultY = -245,
         tab = "qol",
+        onMoved = RefreshQuestTrackerStyle,
     })
 
-    local function ReanchorWatchFrame()
-        if not (AkameUI.db and AkameUI.db.qol and AkameUI.db.qol.skinQuestTracker) then return end
-        if InCombatLockdown() then return end
-        WatchFrame:SetMovable(true)
-        if WatchFrame.SetUserPlaced then pcall(WatchFrame.SetUserPlaced, WatchFrame, true) end
-        WatchFrame:ClearAllPoints()
-        WatchFrame:SetPoint("TOP", hdr, "BOTTOM", 0, -4)
-        WatchFrame:SetHeight(420)
-    end
-
-    if UIParent_ManageFramePositions then
-        hooksecurefunc("UIParent_ManageFramePositions", ReanchorWatchFrame)
-    end
-    ReanchorWatchFrame()
+    RefreshQuestTrackerStyle()
 end
 
 -------------------------------------------------------------------------------
