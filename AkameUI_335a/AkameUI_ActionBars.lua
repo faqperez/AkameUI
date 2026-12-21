@@ -398,7 +398,7 @@ local function ApplyBarLayout(def)
     local gap = cfg.spacing or 4
     local perRow = math.max(1, math.min(count, cfg.perRow or count))
     local rows = math.ceil(count / perRow)
-    local btnH = def.isMicro and math.floor(size * 1.35) or size
+    local btnH = def.isMicro and math.floor(size * 1.45) or size
 
     holder:SetSize(perRow * size + (perRow - 1) * gap, rows * btnH + (rows - 1) * gap)
 
@@ -408,10 +408,19 @@ local function ApplyBarLayout(def)
         local col = (i - 1) % perRow
         local row = math.floor((i - 1) / perRow)
         local xOff = col * (size + gap)
-        local yOff = -row * (btnH + gap)
+        -- Los MicroButtons de 3.3.5a tienen ~18px vacíos en la parte superior de su hitbox 28x58
+        local yOff = -row * (btnH + gap) + (def.isMicro and 18 or 0)
 
         b._akameHolder = holder
         b._akameIsGridSlot = def.hasActionGrid and true or false
+
+        if def.isBags then
+            b:SetParent(holder)
+            b:Show()
+        elseif def.isMicro then
+            b:SetParent(holder)
+            b:Show()
+        end
 
         if def.hasActionGrid then
             local cell = EnsureSlotCell(holder, i, size, btnH, xOff, yOff)
@@ -687,6 +696,10 @@ function AB:Init()
             defaultX = def.x,
             defaultY = def.y,
             tab = "actionbars",
+            isEnabled = function()
+                local c = AkameUI.db and AkameUI.db.actionbars and AkameUI.db.actionbars.bars and AkameUI.db.actionbars.bars[def.key]
+                return c and c.enabled
+            end,
             onPreview = function(on)
                 h._preview = on
                 h:_updateFade(on)

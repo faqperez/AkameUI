@@ -272,8 +272,12 @@ function AkameUI:SetEditMode(state)
         for _, key in ipairs(self.MoverOrder) do
             local spec = self.MoverSpecs[key]
             if spec then
-                local m = EnsureMoverBox(spec)
-                m:Show()
+                if spec.isEnabled and not spec.isEnabled() then
+                    if movers[key] then movers[key]:Hide() end
+                else
+                    local m = EnsureMoverBox(spec)
+                    m:Show()
+                end
             end
         end
         grid:Show()

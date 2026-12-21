@@ -190,15 +190,28 @@ local function UpdateReminders()
     for i = #missing + 1, #reminderIcons do reminderIcons[i]:Hide() end
 end
 
+local isReanchoringBuffs = false
+local function ReanchorBlizzardBuffs()
+    if not (buffMoverAnchor and BuffFrame and AkameUI.db and AkameUI.db.buffreminders and AkameUI.db.buffreminders.enabled) then return end
+    if InCombatLockdown() or isReanchoringBuffs then return end
+    isReanchoringBuffs = true
+    BuffFrame:ClearAllPoints()
+    BuffFrame:SetPoint("TOPRIGHT", buffMoverAnchor, "TOPRIGHT", 0, 0)
+    if ConsolidatedBuffs then
+        ConsolidatedBuffs:ClearAllPoints()
+        ConsolidatedBuffs:SetPoint("TOPRIGHT", buffMoverAnchor, "TOPRIGHT", 0, 0)
+    end
+    if TemporaryEnchantFrame then
+        TemporaryEnchantFrame:ClearAllPoints()
+        TemporaryEnchantFrame:SetPoint("TOPRIGHT", buffMoverAnchor, "TOPRIGHT", 0, 0)
+    end
+    isReanchoringBuffs = false
+end
+
 function BR:Apply()
     SkinBlizzardPlayerAuras()
     UpdateReminders()
-    if buffMoverAnchor and BuffFrame and AkameUI.db.buffreminders.enabled then
-        AkameUI.CombatQueue:Defer("buff_anchor", function()
-            BuffFrame:ClearAllPoints()
-            BuffFrame:SetPoint("TOPRIGHT", buffMoverAnchor, "TOPRIGHT", 0, 0)
-        end)
-    end
+    AkameUI.CombatQueue:Defer("buff_anchor", ReanchorBlizzardBuffs)
 end
 
 function BR:Init()
@@ -211,6 +224,20 @@ function BR:Init()
     if BuffFrame_Update then
         hooksecurefunc("BuffFrame_Update", function()
             SkinBlizzardPlayerAuras()
+            ReanchorBlizzardBuffs()
+        end)
+    end
+    if BuffFrame_UpdateAllBuffAnchors then
+        hooksecurefunc("BuffFrame_UpdateAllBuffAnchors", ReanchorBlizzardBuffs)
+    end
+    if UIParent_ManageFramePositions then
+        hooksecurefunc("UIParent_ManageFramePositions", ReanchorBlizzardBuffs)
+    end
+    if BuffFrame then
+        hooksecurefunc(BuffFrame, "SetPoint", function()
+            if not isReanchoringBuffs then
+                ReanchorBlizzardBuffs()
+            end
         end)
     end
 

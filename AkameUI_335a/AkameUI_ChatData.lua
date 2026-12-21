@@ -9,7 +9,7 @@ local AkameUI = _G.AkameUI
 if not AkameUI then return end
 
 local CD = {}
-local chatBg, copyWin, urlPopup
+local chatBg, copyWin, urlPopup, chatMover
 local xpBar, infoBar
 local origAddMsg = {}
 local tabHooksInstalled = false
@@ -829,6 +829,39 @@ function CD:Init()
 
     AkameUI:RegisterMover({ key = "XPBar",   label = "Barra XP / Reputacion", frame = xpBar,   width = 456, height = 12, defaultPoint = "TOP",    defaultX = 0, defaultY = -4, tab = "chat" })
     AkameUI:RegisterMover({ key = "InfoBar", label = "Barra Info (FPS/MS/Oro)", frame = infoBar, width = 456, height = 18, defaultPoint = "BOTTOM", defaultX = 0, defaultY =  3, tab = "chat" })
+
+    if ChatFrame1 and not chatMover then
+        local cw = math.max(300, math.floor((ChatFrame1:GetWidth() or 390) + 12))
+        local ch = math.max(120, math.floor((ChatFrame1:GetHeight() or 150) + 12))
+        chatMover = CreateFrame("Frame", "AkameUI_ChatMover", UIParent)
+        chatMover:SetSize(cw, ch)
+
+        local function ReanchorChatToMover()
+            if not ChatFrame1 or not chatMover then return end
+            ChatFrame1:SetMovable(true)
+            ChatFrame1:SetClampedToScreen(false)
+            if ChatFrame1.SetUserPlaced then pcall(ChatFrame1.SetUserPlaced, ChatFrame1, true) end
+            ChatFrame1:ClearAllPoints()
+            ChatFrame1:SetPoint("TOPLEFT", chatMover, "TOPLEFT", 6, -6)
+            ChatFrame1:SetPoint("BOTTOMRIGHT", chatMover, "BOTTOMRIGHT", -6, 6)
+            if FCF_SavePositionAndDimensions then
+                pcall(FCF_SavePositionAndDimensions, ChatFrame1)
+            end
+        end
+
+        AkameUI:RegisterMover({
+            key = "ChatPanel",
+            label = "Panel de Chat",
+            frame = chatMover,
+            width = cw,
+            height = ch,
+            defaultPoint = "BOTTOMLEFT",
+            defaultX = 16,
+            defaultY = 26,
+            tab = "chat",
+            onMove = ReanchorChatToMover,
+        })
+    end
 
     local acc = 0
     local ev = CreateFrame("Frame")

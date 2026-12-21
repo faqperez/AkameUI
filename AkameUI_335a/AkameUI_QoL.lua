@@ -254,7 +254,7 @@ local function SetupQuestTracker()
         defaultX = -20,
         defaultY = -245,
         tab = "qol",
-        onMoved = RefreshQuestTrackerStyle,
+        onMove = RefreshQuestTrackerStyle,
     })
 
     RefreshQuestTrackerStyle()
