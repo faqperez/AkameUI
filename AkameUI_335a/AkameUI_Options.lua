@@ -273,7 +273,7 @@ local function BuildCatalogSchemas()
             { type = "toggle", label = "Anillo Luminoso en el Cursor + Pulso de GCD (Ellesmere Cursor)", get = function() return db.qol.cursorRingEnabled end, set = function(v) db.qol.cursorRingEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Atenuar Mapa Mundial al caminar y mostrar Coordenadas", get = function() return db.qol.mapFadeMoving end, set = function(v) db.qol.mapFadeMoving = v; db.qol.mapCoords = v end },
             { type = "header", text = "BLIZZARD SKINS+, QUICKDRAW, TIMER MAZMORRA Y SOCIAL" },
-            { type = "toggle", label = "Blizzard Skins+ (Menu ESC, Popups, Listas y Buscador Mazmorras)", get = function() return db.extras.skinBlizzard end, set = function(v) db.extras.skinBlizzard = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Blizzard Skins+ Completo (Libro Hechizos, Personaje, Talentos, Misiones, Social, ESC)", get = function() return db.extras.skinBlizzard end, set = function(v) db.extras.skinBlizzard = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Anillo Radial Quickdraw (/quickdraw o /qd)", get = function() return db.extras.quickdraw end, set = function(v) db.extras.quickdraw = v end },
             { type = "button", label = "Probar Menu Radial Quickdraw ahora mismo", btnText = "Abrir /qd", onClick = function() mainWin:Hide(); AkameUI:ToggleQuickdraw() end },
             { type = "toggle", label = "Timer Compacto de Mazmorra / Heroica / Raid", get = function() return db.extras.instanceTimer end, set = function(v) db.extras.instanceTimer = v; AkameUI:ApplyAll() end },
