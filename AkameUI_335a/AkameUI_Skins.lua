@@ -953,9 +953,19 @@ local function SkinQuestAndGossipFrames()
         for _, b in ipairs({
             "QuestLogFrameAbandonButton", "QuestLogFramePushQuestButton",
             "QuestLogFrameTrackButton", "QuestLogFrameCancelButton",
-            "QuestLogFrameShowMapButton",
         }) do
             if _G[b] then SK:SkinButton(_G[b]) end
+        end
+        if QuestLogFrameShowMapButton then
+            SK:SkinButton(QuestLogFrameShowMapButton)
+            QuestLogFrameShowMapButton:SetSize(108, 22)
+            QuestLogFrameShowMapButton:ClearAllPoints()
+            QuestLogFrameShowMapButton:SetPoint("TOPRIGHT", qBg, "TOPRIGHT", -8, -28)
+            local mTxt = _G["QuestLogFrameShowMapButtonText"] or (QuestLogFrameShowMapButton.GetFontString and QuestLogFrameShowMapButton:GetFontString())
+            if mTxt then
+                mTxt:ClearAllPoints()
+                mTxt:SetPoint("CENTER", QuestLogFrameShowMapButton, "CENTER", 0, 0)
+            end
         end
         QuestLogFrame:HookScript("OnShow", RecolorQuestAndGossipFonts)
     end
@@ -987,9 +997,43 @@ local function SkinCoreGamePanels()
         for _, sb in ipairs({ "FriendsFrameFriendsScrollFrameScrollBar", "WhoListScrollFrameScrollBar", "GuildListScrollFrameScrollBar" }) do
             if _G[sb] then SK:SkinScrollBar(_G[sb]) end
         end
-        if WhoFrameEditBox then SK:SkinEditBox(WhoFrameEditBox) end
+        for i = 1, 4 do
+            local wh = _G["WhoFrameColumnHeader" .. i]
+            if wh then
+                SK:HideNamedObject("WhoFrameColumnHeader" .. i .. "Left")
+                SK:HideNamedObject("WhoFrameColumnHeader" .. i .. "Middle")
+                SK:HideNamedObject("WhoFrameColumnHeader" .. i .. "Right")
+                SK:StripFrameTextures(wh)
+                AkameUI:CreateBackdrop(wh, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+            end
+            local gh = _G["GuildFrameColumnHeader" .. i]
+            if gh then
+                SK:HideNamedObject("GuildFrameColumnHeader" .. i .. "Left")
+                SK:HideNamedObject("GuildFrameColumnHeader" .. i .. "Middle")
+                SK:HideNamedObject("GuildFrameColumnHeader" .. i .. "Right")
+                SK:StripFrameTextures(gh)
+                AkameUI:CreateBackdrop(gh, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+            end
+        end
+        if WhoFrameEditBox then
+            SK:SkinEditBox(WhoFrameEditBox)
+            WhoFrameEditBox:SetHeight(20)
+            WhoFrameEditBox:SetTextInsets(6, 6, 0, 0)
+            WhoFrameEditBox:ClearAllPoints()
+            WhoFrameEditBox:SetPoint("BOTTOMLEFT", pBg, "BOTTOMLEFT", 8, 30)
+            WhoFrameEditBox:SetPoint("BOTTOMRIGHT", pBg, "BOTTOMRIGHT", -8, 30)
+        end
+        if WhoFrameTotals and WhoFrameEditBox then
+            WhoFrameTotals:ClearAllPoints()
+            WhoFrameTotals:SetPoint("BOTTOM", WhoFrameEditBox, "TOP", 0, 5)
+            AkameUI:SetFont(WhoFrameTotals, 10, "OUTLINE", false)
+            WhoFrameTotals:SetTextColor(0.95, 0.84, 0.35)
+        end
         if FriendsFrameStatusDropDown then SK:SkinDropDown(FriendsFrameStatusDropDown) end
-        if WhoFrameDropDown then SK:SkinDropDown(WhoFrameDropDown) end
+        if WhoFrameDropDown then
+            SK:SkinDropDown(WhoFrameDropDown)
+            WhoFrameDropDown:SetPoint("TOPLEFT", WhoFrameColumnHeader2 or WhoFrame, "TOPLEFT", -14, 1)
+        end
         for i = 1, 5 do
             if _G["FriendsFrameTab" .. i] then SK:SkinBottomTab(_G["FriendsFrameTab" .. i]) end
         end
@@ -1073,21 +1117,134 @@ local function SkinCoreGamePanels()
         SK:SkinArrowButton(DressUpModelRotateRightButton, ">")
     end
 
-    -- LFGParentFrame / LFDQueueFrame (Buscador de Mazmorras WotLK 3.3.5a)
-    if LFDQueueFrame and not skinned.LFDQueueFrame then
+    -- LFDParentFrame / LFDQueueFrame (Buscador de Mazmorras WotLK 3.3.5a)
+    -- En 3.3.5a LFDParentFrame tiene dimensiones compactas (~341x428), NO 384x512
+    if (LFDParentFrame or LFDQueueFrame) and not skinned.LFDQueueFrame then
         skinned.LFDQueueFrame = true
-        local host = LFGParentFrame or LFDQueueFrame
-        SK:HideNamedObject("LFGParentFramePortrait")
-        SK:HideNamedObject("LFGParentFrameIcon")
+        local host = LFDParentFrame or LFDQueueFrame
+        SK:HideNamedObject("LFDParentFramePortrait")
+        SK:HideNamedObject("LFDParentFrameBackground")
+        SK:HideNamedObject("LFDQueueFrameBackground")
         SK:StripFrameTextures(host)
-        SK:StripFrameTextures(LFDQueueFrame)
-        local pBg = SK:CreatePanelBackdrop(host, 10, -12, -31, 70)
-        SK:SkinCloseButton(LFGParentFrameCloseButton or LFDQueueFrameCloseButton, pBg, -4, -4)
+        if LFDQueueFrame then SK:StripFrameTextures(LFDQueueFrame) end
+        local pBg = SK:CreatePanelBackdrop(host, 8, -12, -4, 4)
+        local lfdClose = LFDParentFrameCloseButton or LFDQueueFrameCloseButton
+        if not lfdClose then
+            for _, ch in ipairs({ host:GetChildren() }) do
+                local cn = ch and ch.GetName and ch:GetName() or ""
+                if cn:find("CloseButton", 1, true) then lfdClose = ch; break end
+            end
+        end
+        if lfdClose then SK:SkinCloseButton(lfdClose, pBg, -4, -4) end
         SK:SkinButton(LFDQueueFrameFindGroupButton)
         SK:SkinButton(LFDQueueFrameCancelButton)
+        SK:SkinButton(LFDQueueFramePartyBackfillBackfillButton)
+        SK:SkinButton(LFDQueueFramePartyBackfillNoBackfillButton)
         SK:SkinDropDown(LFDQueueFrameTypeDropDown)
+        if LFDQueueFrameSpecificListScrollFrameScrollBar then SK:SkinScrollBar(LFDQueueFrameSpecificListScrollFrameScrollBar) end
+        for _, rb in ipairs({ "LFDQueueFrameRoleButtonTank", "LFDQueueFrameRoleButtonHealer", "LFDQueueFrameRoleButtonDPS", "LFDQueueFrameRoleButtonLeader" }) do
+            local f = _G[rb]
+            if f and f.checkButton then SK:SkinCheckBox(f.checkButton) end
+        end
         for i = 1, 2 do
-            if _G["LFGParentFrameTab" .. i] then SK:SkinBottomTab(_G["LFGParentFrameTab" .. i]) end
+            if _G["LFDParentFrameTab" .. i] then SK:SkinBottomTab(_G["LFDParentFrameTab" .. i]) end
+        end
+    end
+
+    -- HelpFrame (Ayuda Básica + Integración "Reportar problema" -> AkameBugReport Discord)
+    if HelpFrame and not skinned.HelpFrame then
+        skinned.HelpFrame = true
+        SK:StripFrameTextures(HelpFrame)
+        if KnowledgeBaseFrame then SK:StripFrameTextures(KnowledgeBaseFrame) end
+        if KnowledgeBaseFrameHeader then SK:StripFrameTextures(KnowledgeBaseFrameHeader) end
+        local pBg = SK:CreatePanelBackdrop(HelpFrame, 6, -6, -6, 6)
+        SK:SkinCloseButton(HelpFrameCloseButton, pBg, -4, -4)
+        for _, b in ipairs({
+            "HelpFrameOpenTicket", "HelpFrameReportIssue", "HelpFrameReportLag",
+            "HelpFrameStuck", "HelpFrameCancel", "HelpFrameGM_ResponseNeedMoreHelp",
+            "HelpFrameGM_ResponseCancel", "HelpFrameTicketSubmit", "HelpFrameTicketCancel",
+            "KnowledgeBaseFrameSearchButton", "KnowledgeBaseFrameTopIssuesButton",
+            "KnowledgeBaseFrameGMTalk", "KnowledgeBaseFrameReportIssue",
+            "KnowledgeBaseFrameStuck", "KnowledgeBaseFrameLag",
+            "KnowledgeBaseFrameCancel", "KnowledgeBaseFrameTourButton",
+            "KnowledgeBaseFrameAbandonTicket", "KnowledgeBaseFrameEditTicket",
+            "HelpFrameViewResponseButton",
+        }) do
+            if _G[b] then SK:SkinButton(_G[b]) end
+        end
+        if KnowledgeBaseFrameEditBox then SK:SkinEditBox(KnowledgeBaseFrameEditBox) end
+        if KnowledgeBaseFrameCategoryDropDown then SK:SkinDropDown(KnowledgeBaseFrameCategoryDropDown) end
+        if KnowledgeBaseFrameSubCategoryDropDown then SK:SkinDropDown(KnowledgeBaseFrameSubCategoryDropDown) end
+
+        -- Integrar el botón "Reportar problema" directamente con nuestro addon AkameBugReport (Discord)
+        local reportBtn = KnowledgeBaseFrameReportIssue or HelpFrameReportIssue
+        if reportBtn then
+            reportBtn:SetText("Reportar Bug (Akame)")
+            reportBtn:SetScript("OnClick", function()
+                if HideUIPanel then HideUIPanel(HelpFrame) else HelpFrame:Hide() end
+                if _G.AkameBugReport_Toggle then
+                    if not (_G.AkameBugReportFrame and _G.AkameBugReportFrame:IsShown()) then
+                        _G.AkameBugReport_Toggle()
+                    end
+                elseif _G.AkameBugReportFrame then
+                    _G.AkameBugReportFrame:Show()
+                else
+                    AkameUI:Print("Usa /bug para enviar un reporte de bug al Discord de Akame.")
+                end
+            end)
+        end
+    end
+
+    -- WorldMapFrame (Mapa del Mundo - marco exterior y controles en Obsidiana/Carmesí)
+    if WorldMapFrame and not skinned.WorldMapFrame then
+        skinned.WorldMapFrame = true
+        for _, reg in ipairs({ WorldMapFrame:GetRegions() }) do
+            if reg and reg:GetObjectType() == "Texture" then
+                local n = (reg:GetName() or ""):lower()
+                local t = tostring(reg:GetTexture() or ""):lower()
+                if not t:find("worldmap\\", 1, true) or n:find("border", 1, true) or t:find("ui%-worldmap", 1, true) or t:find("blackout", 1, true) then
+                    if not n:find("blackout", 1, true) then
+                        reg:SetTexture(nil)
+                        reg:SetAlpha(0)
+                    end
+                end
+            end
+        end
+        for _, mTex in ipairs({
+            "WorldMapFrameMiniBorderLeft", "WorldMapFrameMiniBorderRight",
+            "WorldMapFrameTexture1", "WorldMapFrameTexture2", "WorldMapFrameTexture3",
+            "WorldMapFrameTexture4", "WorldMapFrameTexture5", "WorldMapFrameTexture6",
+            "WorldMapFrameTexture7", "WorldMapFrameTexture8", "WorldMapFrameTexture9",
+            "WorldMapFrameTexture10", "WorldMapFrameTexture11", "WorldMapFrameTexture12",
+            "WorldMapFrameTexture13", "WorldMapFrameTexture14", "WorldMapFrameTexture15",
+            "WorldMapFrameTexture16", "WorldMapFrameTexture17", "WorldMapFrameTexture18",
+        }) do
+            SK:HideNamedObject(mTex)
+        end
+
+        local wmBg = CreateFrame("Frame", nil, WorldMapFrame)
+        wmBg:SetPoint("TOPLEFT", WorldMapDetailFrame or WorldMapFrame, "TOPLEFT", -6, 66)
+        wmBg:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame or WorldMapFrame, "BOTTOMRIGHT", 6, -28)
+        wmBg:SetFrameLevel(math.max(0, (WorldMapDetailFrame and WorldMapDetailFrame:GetFrameLevel() or WorldMapFrame:GetFrameLevel()) - 1))
+        AkameUI:CreateBackdrop(wmBg, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
+        local acc = AkameUI:CreateSolidTexture(wmBg, "OVERLAY", AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 0.95)
+        acc:SetPoint("TOPLEFT", 1, -1)
+        acc:SetPoint("TOPRIGHT", -1, -1)
+        acc:SetHeight(2)
+        wmBg.topAccent = acc
+        WorldMapFrame._akamePanelBg = wmBg
+
+        SK:SkinCloseButton(WorldMapFrameCloseButton, wmBg, -4, -4)
+        if WorldMapFrameSizeDownButton then SK:SkinArrowButton(WorldMapFrameSizeDownButton, "-") end
+        if WorldMapFrameSizeUpButton then SK:SkinArrowButton(WorldMapFrameSizeUpButton, "+") end
+        if WorldMapZoomOutButton then SK:SkinButton(WorldMapZoomOutButton) end
+        if WorldMapContinentDropDown then SK:SkinDropDown(WorldMapContinentDropDown) end
+        if WorldMapZoneDropDown then SK:SkinDropDown(WorldMapZoneDropDown) end
+        if WorldMapZoneMinimapDropDown then SK:SkinDropDown(WorldMapZoneMinimapDropDown) end
+        if WorldMapTrackQuest then SK:SkinCheckBox(WorldMapTrackQuest) end
+        if WorldMapFrameTitle then
+            AkameUI:SetFont(WorldMapFrameTitle, 12, "OUTLINE", true)
+            WorldMapFrameTitle:SetTextColor(0.98, 0.98, 1.0)
         end
     end
 
@@ -1177,12 +1334,19 @@ local function SkinTalentUI()
             SK:HideNamedObject("PlayerTalentFrameTalent" .. i .. "Slot")
             SK:HideNamedObject("PlayerTalentFrameTalent" .. i .. "RankBorder")
             local ic = _G["PlayerTalentFrameTalent" .. i .. "IconTexture"]
-            if ic then AkameUI:SkinIcon(ic) end
+            if ic then
+                AkameUI:SkinIcon(ic)
+                ic:ClearAllPoints()
+                ic:SetPoint("TOPLEFT", tb, "TOPLEFT", 1, -1)
+                ic:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -1, 1)
+                ic:SetAlpha(1)
+            end
+            -- Fondo 100% transparente + solo borde 1px para que NUNCA tape el icono del talento
             if not tb._akameBg then
                 local bg = CreateFrame("Frame", nil, tb)
                 bg:SetAllPoints(tb)
-                bg:SetFrameLevel(math.max(0, tb:GetFrameLevel() - 1))
-                AkameUI:CreateBackdrop(bg, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+                bg:SetFrameLevel(math.max(1, tb:GetFrameLevel()))
+                AkameUI:CreateBackdrop(bg, { 0, 0, 0, 0 }, AkameUI.Colors.border, 1)
                 tb._akameBg = bg
             end
         end
@@ -1281,6 +1445,116 @@ local function SkinTradeSkillUI()
     end
 end
 
+local function SkinAchievementRow(btn)
+    if not btn or btn._akameAchSkinned then return end
+    btn._akameAchSkinned = true
+    local n = btn:GetName()
+    if n then
+        for _, sfx in ipairs({ "Background", "TopLeftTsunami", "BottomLeftTsunami", "TopRightTsunami", "BottomRightTsunami", "TopTsunami1", "BottomTsunami1", "TitleBackground", "Glow", "RewardBackground", "GuildCornerL", "GuildCornerR" }) do
+            SK:HideNamedObject(n .. sfx)
+        end
+        local ic = _G[n .. "IconTexture"] or (btn.icon and btn.icon.texture)
+        if ic then AkameUI:SkinIcon(ic) end
+        local ov = _G[n .. "IconOverlay"]
+        if ov then ov:SetTexture(nil); ov:SetAlpha(0) end
+    end
+    AkameUI:CreateBackdrop(btn, { 0.068, 0.072, 0.102, 0.94 }, AkameUI.Colors.border, 1)
+    if btn.label then btn.label:SetTextColor(0.98, 0.92, 0.68) end
+    if btn.description then btn.description:SetTextColor(0.82, 0.84, 0.90) end
+    if btn.hiddenDescription then btn.hiddenDescription:SetTextColor(0.82, 0.84, 0.90) end
+end
+
+local function SkinAchievementUI()
+    if not AchievementFrame or skinned.AchievementFrame then return end
+    skinned.AchievementFrame = true
+
+    for _, f in ipairs({
+        AchievementFrame, AchievementFrameHeader, AchievementFrameCategories,
+        AchievementFrameAchievements, AchievementFrameStats, AchievementFrameSummary,
+        AchievementFrameSummaryCategoriesHeader, AchievementFrameSummaryAchievementsHeader,
+    }) do
+        if f then SK:StripFrameTextures(f) end
+    end
+    for _, bgName in ipairs({
+        "AchievementFrameCategoriesBG", "AchievementFrameAchievementsBackground",
+        "AchievementFrameStatsBG", "AchievementFrameSummaryBackground",
+        "AchievementFrameWoodBorderTopLeft", "AchievementFrameWoodBorderTopRight",
+        "AchievementFrameWoodBorderBottomLeft", "AchievementFrameWoodBorderBottomRight",
+        "AchievementFrameMetalBorderLeft", "AchievementFrameMetalBorderRight",
+        "AchievementFrameMetalBorderTop", "AchievementFrameMetalBorderBottom",
+        "AchievementFrameMetalBorderTopLeft", "AchievementFrameMetalBorderTopRight",
+        "AchievementFrameMetalBorderBottomLeft", "AchievementFrameMetalBorderBottomRight",
+        "AchievementFrameHeaderLeft", "AchievementFrameHeaderRight",
+    }) do
+        SK:HideNamedObject(bgName)
+    end
+
+    local pBg = SK:CreatePanelBackdrop(AchievementFrame, 0, 0, 0, 0)
+    SK:SkinCloseButton(AchievementFrameCloseButton, pBg, -4, -4)
+    if AchievementFrameFilterDropDown then SK:SkinDropDown(AchievementFrameFilterDropDown) end
+    if AchievementFrameHeaderPoints then
+        AkameUI:SetFont(AchievementFrameHeaderPoints, 13, "OUTLINE", true)
+        AchievementFrameHeaderPoints:SetTextColor(1, 0.84, 0.25)
+    end
+
+    -- Tarjetas internas para categorías y contenido
+    if AchievementFrameCategories then
+        AkameUI:CreateBackdrop(AchievementFrameCategories, { 0.052, 0.055, 0.080, 0.95 }, AkameUI.Colors.border, 1)
+    end
+    if AchievementFrameSummary then
+        AkameUI:CreateBackdrop(AchievementFrameSummary, { 0.058, 0.062, 0.088, 0.95 }, AkameUI.Colors.border, 1)
+    end
+
+    -- Barras de progreso de Resumen de Logros planas
+    local bars = { AchievementFrameSummaryCategoriesStatusBar }
+    for i = 1, 10 do
+        local cb = _G["AchievementFrameSummaryCategoriesCategory" .. i]
+        if cb then table.insert(bars, cb) end
+    end
+    for _, sb in ipairs(bars) do
+        if sb then
+            SK:StripFrameTextures(sb)
+            sb:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+            AkameUI:CreateBackdrop(sb, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
+        end
+    end
+
+    for _, sbName in ipairs({ "AchievementFrameCategoriesContainerScrollBar", "AchievementFrameAchievementsContainerScrollBar", "AchievementFrameStatsContainerScrollBar" }) do
+        if _G[sbName] then SK:SkinScrollBar(_G[sbName]) end
+    end
+
+    for i = 1, 4 do
+        SkinAchievementRow(_G["AchievementFrameSummaryAchievement" .. i])
+    end
+    if AchievementFrameAchievementsContainer and AchievementFrameAchievementsContainer.buttons then
+        for _, btn in ipairs(AchievementFrameAchievementsContainer.buttons) do
+            SkinAchievementRow(btn)
+        end
+    end
+    if AchievementButton_DisplayAchievement then
+        hooksecurefunc("AchievementButton_DisplayAchievement", function(button)
+            SkinAchievementRow(button)
+            if button and button.description then button.description:SetTextColor(0.84, 0.86, 0.92) end
+            if button and button.label then button.label:SetTextColor(0.98, 0.92, 0.68) end
+        end)
+    end
+    if AchievementFrameSummary_UpdateAchievements then
+        hooksecurefunc("AchievementFrameSummary_UpdateAchievements", function()
+            for i = 1, 4 do
+                local b = _G["AchievementFrameSummaryAchievement" .. i]
+                if b then
+                    SkinAchievementRow(b)
+                    if b.description then b.description:SetTextColor(0.84, 0.86, 0.92) end
+                end
+            end
+        end)
+    end
+
+    for i = 1, 3 do
+        if _G["AchievementFrameTab" .. i] then SK:SkinBottomTab(_G["AchievementFrameTab" .. i]) end
+    end
+end
+
 local function SkinMacroUI()
     if not MacroFrame or skinned.MacroFrame then return end
     skinned.MacroFrame = true
@@ -1312,10 +1586,11 @@ function SK:ApplyAll()
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_InspectUI") then SafeRun("InspectUI", SkinInspectUI) end
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_TrainerUI") then SafeRun("TrainerUI", SkinTrainerUI) end
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_TradeSkillUI") then SafeRun("TradeSkillUI", SkinTradeSkillUI) end
+    if IsAddOnLoaded and IsAddOnLoaded("Blizzard_AchievementUI") then SafeRun("AchievementUI", SkinAchievementUI) end
     if IsAddOnLoaded and IsAddOnLoaded("Blizzard_MacroUI") then SafeRun("MacroUI", SkinMacroUI) end
 
     -- Refrescar acento del tema activo en los paneles ya estilizados
-    for _, f in ipairs({ CharacterFrame, SpellBookFrame, GossipFrame, QuestFrame, QuestLogFrame, FriendsFrame, MerchantFrame, MailFrame, DressUpFrame, PlayerTalentFrame, InspectFrame, ClassTrainerFrame, TradeSkillFrame, MacroFrame }) do
+    for _, f in ipairs({ CharacterFrame, SpellBookFrame, GossipFrame, QuestFrame, QuestLogFrame, FriendsFrame, MerchantFrame, MailFrame, DressUpFrame, LFDParentFrame, HelpFrame, WorldMapFrame, AchievementFrame, PlayerTalentFrame, InspectFrame, ClassTrainerFrame, TradeSkillFrame, MacroFrame }) do
         if f and f._akamePanelBg and f._akamePanelBg.topAccent then
             f._akamePanelBg.topAccent:SetVertexColor(AkameUI.Colors.accent[1], AkameUI.Colors.accent[2], AkameUI.Colors.accent[3], 1)
         end
@@ -1354,6 +1629,7 @@ function SK:Init()
             elseif arg1 == "Blizzard_InspectUI" then SafeRun("InspectUI", SkinInspectUI)
             elseif arg1 == "Blizzard_TrainerUI" then SafeRun("TrainerUI", SkinTrainerUI)
             elseif arg1 == "Blizzard_TradeSkillUI" then SafeRun("TradeSkillUI", SkinTradeSkillUI)
+            elseif arg1 == "Blizzard_AchievementUI" then SafeRun("AchievementUI", SkinAchievementUI)
             elseif arg1 == "Blizzard_MacroUI" then SafeRun("MacroUI", SkinMacroUI)
             end
         elseif event == "PLAYER_EQUIPMENT_CHANGED" or (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
