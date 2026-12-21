@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
--- AkameUI_Core.lua (v3.0.0 - Full EllesmereUI Suite for WoW 3.3.5a)
--- Core engine, CombatQueue, Media, Themes, SavedVariables schema, Mover API,
--- ColorPicker bridge, Profile Import/Export, Layout Presets & Update Alert.
+-- AkameUI_Core.lua (v3.1.0 - Full EllesmereUI Suite for WoW 3.3.5a)
+-- Core engine, CombatQueue, Spellbook Scanner, Media, Themes, SavedVariables,
+-- Mover API, ColorPicker, Profile Import/Export, DualSpec & Update Alert.
 -------------------------------------------------------------------------------
 
 local ADDON_NAME = "AkameUI"
@@ -9,8 +9,8 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.0.0"
-AkameUI.VersionNum = 30000
+AkameUI.Version = "3.1.0"
+AkameUI.VersionNum = 30100
 AkameUI.Build = "WotLK 3.3.5a"
 AkameUI.Modules = {}
 AkameUI.ModuleOrder = {}
@@ -234,8 +234,9 @@ AkameUI.Defaults = {
         showHotkeys   = true,
         shortenKeys   = true,
         showMacros    = false,
-        rangeTint     = true,
-        cooldownText  = true,
+        rangeTint      = true,
+        cooldownText   = true,
+        showEmptySlots = false,
         bars = {
             bar1      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
             bar2      = { enabled = true, size = 36, spacing = 4, perRow = 12, fadeMode = "always", fadeAlpha = 0.25 },
@@ -255,6 +256,7 @@ AkameUI.Defaults = {
         height               = 15,
         textFormat           = "both", -- "cur" | "curmax" | "pct" | "both" | "none"
         showFiveSecSpark     = true,
+        showTicks            = true,
         classResourceEnabled = true,
         druidManaEnabled     = true,
         swingTimerEnabled    = false,
@@ -307,6 +309,8 @@ AkameUI.Defaults = {
         procGlow           = true,
         kickTrackerEnabled = true,
         kickWidth          = 175,
+        kickShowMode       = "combat_group", -- "combat_group" | "group" | "always"
+        kickIncludeStuns   = false,
     },
     minimap = {
         enabled             = true,
@@ -331,6 +335,7 @@ AkameUI.Defaults = {
         skinPlayerAuras   = true,
         showReminders     = true,
         reminderSize      = 36,
+        hideInCombat      = true,
         onlyInCombatGroup = false,
     },
     chat = {
@@ -382,6 +387,16 @@ AkameUI.Defaults = {
         mapCoords         = true,
         mapFadeMoving     = true,
     },
+    extras = {
+        skinBlizzard   = true,
+        quickdraw      = true,
+        instanceTimer  = true,
+        socialPopup    = true,
+        mailContacts   = true,
+        dualSpecSwitch = false,
+        spec1Preset    = "dps",
+        spec2Preset    = "healer",
+    },
     positions = {},
     goldLedger = {},
 }
@@ -423,9 +438,9 @@ end
 
 function AkameUI:GetStatusBarTexture()
     if self.db and self.db.general and self.db.general.barTexture == "gradient" then
-        return self.Media.STATUSBAR_GRADIENT
+        return "Interface\\TargetingFrame\\UI-StatusBar"
     end
-    return self.Media.STATUSBAR_FLAT
+    return "Interface\\Buttons\\WHITE8x8"
 end
 
 function AkameUI:SetFont(fontString, size, flags, bold)
@@ -791,11 +806,96 @@ function AkameUI:ResetToDefaults()
 end
 
 -------------------------------------------------------------------------------
--- 10. Bootstrap y Slash Commands (/akameui, /aui, /eui, /unlock, /euiedit, /kb)
+-- 9b. Escáner Real del Libro de Hechizos (Spellbook 3.3.5a + Mascota)
+-- Evita mostrar Cortes, Bendiciones o Recursos de skills NO aprendidos aún.
+-------------------------------------------------------------------------------
+AkameUI.KnownSpellsByID = {}
+AkameUI.KnownSpellsByName = {}
+local spellbookScanned = false
+
+function AkameUI:ScanSpellbook()
+    wipe(self.KnownSpellsByID)
+    wipe(self.KnownSpellsByName)
+    spellbookScanned = true
+
+    local tabs = GetNumSpellTabs and GetNumSpellTabs() or 0
+    for tab = 1, tabs do
+        local _, _, offset, numSpells = GetSpellTabInfo(tab)
+        if offset and numSpells then
+            for s = offset + 1, offset + numSpells do
+                local sName, sRank = GetSpellName(s, BOOKTYPE_SPELL)
+                if sName and sName ~= "" then
+                    local tex = GetSpellTexture and GetSpellTexture(s, BOOKTYPE_SPELL)
+                    local link = GetSpellLink and GetSpellLink(s, BOOKTYPE_SPELL)
+                    local spId = link and tonumber(link:match("spell:(%d+)")) or nil
+                    local rec = { name = sName, rank = sRank, icon = tex, id = spId, slot = s, book = BOOKTYPE_SPELL }
+                    self.KnownSpellsByName[sName:lower()] = rec
+                    if spId then self.KnownSpellsByID[spId] = rec end
+                end
+            end
+        end
+    end
+
+    local petBook = _G.BOOKTYPE_PET or "pet"
+    local numPet = HasPetSpells and HasPetSpells() or 0
+    if type(numPet) == "number" and numPet > 0 then
+        for s = 1, numPet do
+            local sName, sRank = GetSpellName(s, petBook)
+            if sName and sName ~= "" then
+                local tex = GetSpellTexture and GetSpellTexture(s, petBook)
+                local link = GetSpellLink and GetSpellLink(s, petBook)
+                local spId = link and tonumber(link:match("spell:(%d+)")) or nil
+                local rec = { name = sName, rank = sRank, icon = tex, id = spId, slot = s, book = petBook, isPet = true }
+                self.KnownSpellsByName[sName:lower()] = rec
+                if spId then self.KnownSpellsByID[spId] = rec end
+            end
+        end
+    end
+end
+
+function AkameUI:PlayerKnowsSpell(spellId)
+    if not spellId then return false, nil end
+    if not spellbookScanned then self:ScanSpellbook() end
+
+    if self.KnownSpellsByID[spellId] then
+        return true, self.KnownSpellsByID[spellId]
+    end
+    if IsSpellKnown and IsSpellKnown(spellId) then
+        local nm, _, ic = GetSpellInfo and GetSpellInfo(spellId)
+        return true, { name = nm or tostring(spellId), icon = ic, id = spellId }
+    end
+    if GetSpellInfo then
+        local nm, _, ic = GetSpellInfo(spellId)
+        if nm and nm ~= "" then
+            local rec = self.KnownSpellsByName[nm:lower()]
+            if rec then
+                return true, { name = rec.name, icon = rec.icon or ic, id = rec.id or spellId }
+            end
+        end
+    end
+    return false, nil
+end
+
+function AkameUI:PlayerKnowsAnySpell(spellIds)
+    if type(spellIds) ~= "table" then return false, nil end
+    for i = 1, #spellIds do
+        local ok, rec = self:PlayerKnowsSpell(spellIds[i])
+        if ok then return true, rec end
+    end
+    return false, nil
+end
+
+-------------------------------------------------------------------------------
+-- 10. Bootstrap y Slash Commands (/akameui, /aui, /eui, /unlock, /euiedit, /kb, /quickdraw)
 -------------------------------------------------------------------------------
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:RegisterEvent("PLAYER_LOGIN")
+loader:RegisterEvent("PLAYER_ENTERING_WORLD")
+loader:RegisterEvent("SPELLS_CHANGED")
+loader:RegisterEvent("LEARNED_SPELL_IN_TAB")
+loader:RegisterEvent("UNIT_PET")
+loader:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 loader:RegisterEvent("CHAT_MSG_ADDON")
 
 loader:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -821,6 +921,14 @@ loader:SetScript("OnEvent", function(_, event, arg1, arg2)
             end
         end
     elseif event == "PLAYER_LOGIN" then
+        AkameUI:ScanSpellbook()
+        -- Auto-corregir solapamiento heredado de QuestTracker con el Minimapa
+        if AkameUI.db and AkameUI.db.positions and AkameUI.db.positions.QuestTracker then
+            local qp = AkameUI.db.positions.QuestTracker
+            if qp.point == "TOPRIGHT" and qp.y and qp.y > -240 then
+                qp.y = -255
+            end
+        end
         AkameUI:ApplyGlobalScale()
         AkameUI:ApplyAll()
         AkameUI:ApplyAllMovers()
@@ -855,6 +963,21 @@ loader:SetScript("OnEvent", function(_, event, arg1, arg2)
         if AkameUI.db and not AkameUI.db.general.setupDone and AkameUI.ShowSetupWizard then
             AkameUI:ShowSetupWizard()
         end
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or (event == "UNIT_PET" and arg1 == "player") then
+        AkameUI:ScanSpellbook()
+        for _, mName in ipairs({ "Cooldowns", "BuffReminders", "ResourceBars" }) do
+            local m = AkameUI.Modules[mName]
+            if m and m.Apply then pcall(m.Apply, m) end
+        end
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
+        AkameUI:ScanSpellbook()
+        if AkameUI.db and AkameUI.db.extras and AkameUI.db.extras.dualSpecSwitch and GetActiveTalentGroup then
+            local grp = GetActiveTalentGroup() or 1
+            local preset = (grp == 2) and (AkameUI.db.extras.spec2Preset or "healer") or (AkameUI.db.extras.spec1Preset or "dps")
+            AkameUI:ApplyLayoutPreset(preset)
+        else
+            AkameUI:ApplyAll()
+        end
     elseif event == "CHAT_MSG_ADDON" then
         if arg1 == "AKAMEUI_VER" and arg2 then
             AkameUI:TriggerUpdateAlert(arg2)
@@ -885,6 +1008,8 @@ SlashCmdList["AKAMEUI"] = function(msg)
         if AkameUI.ToggleMeter then AkameUI:ToggleMeter() end
     elseif msg == "wizard" or msg == "setup" then
         if AkameUI.ShowSetupWizard then AkameUI:ShowSetupWizard() end
+    elseif msg == "qd" or msg == "quickdraw" then
+        if AkameUI.ToggleQuickdraw then AkameUI:ToggleQuickdraw() end
     else
         if AkameUI.ToggleOptions then AkameUI:ToggleOptions() end
     end

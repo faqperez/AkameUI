@@ -126,6 +126,7 @@ local function BuildCatalogSchemas()
                 { type = "toggle", label = "Mostrar Nombres de Macros en Botones", get = function() return db.actionbars.showMacros end, set = function(v) db.actionbars.showMacros = v; AkameUI:ApplyAll() end },
                 { type = "toggle", label = "Tinte Rojo fuera de Rango y Azul sin Mana", get = function() return db.actionbars.rangeTint end, set = function(v) db.actionbars.rangeTint = v; AkameUI:ApplyAll() end },
                 { type = "toggle", label = "Mostrar Numeros de Cooldown en Botones", get = function() return db.actionbars.cooldownText end, set = function(v) db.actionbars.cooldownText = v; AkameUI:ApplyAll() end },
+                { type = "toggle", label = "Mostrar Casillas Vacias en Barras (desactivalo para ocultar cuadros vacios)", get = function() return db.actionbars.showEmptySlots end, set = function(v) db.actionbars.showEmptySlots = v; AkameUI:ApplyAll() end },
                 { type = "header", text = "CONFIGURAR BARRA INDIVIDUAL (TAMANO, COLUMNAS Y VISIBILIDAD)" },
                 { type = "choices", label = "Selecciona Barra a Editar", get = function() return activeBarKey end, set = function(v) activeBarKey = v; RenderPage() end,
                   options = {
@@ -149,6 +150,7 @@ local function BuildCatalogSchemas()
             { type = "toggle", label = "Mostrar Barra Principal de Poder (Mana / Ira / Energia / Poder Runico)", get = function() return db.resourcebars.primaryEnabled end, set = function(v) db.resourcebars.primaryEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Mostrar Recursos de Clase (Combos / Runas DK / Paladin / Totems)", get = function() return db.resourcebars.classResourceEnabled end, set = function(v) db.resourcebars.classResourceEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Chispa de Regla de 5 Segundos de Regeneracion de Mana", get = function() return db.resourcebars.showFiveSecSpark end, set = function(v) db.resourcebars.showFiveSecSpark = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Lineas de Umbral 25% / 50% / 75% (Ellesmere Hash Lines)", get = function() return db.resourcebars.showTicks ~= false end, set = function(v) db.resourcebars.showTicks = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Sub-barra de Mana de Druida en Forma de Oso / Felino", get = function() return db.resourcebars.druidManaEnabled end, set = function(v) db.resourcebars.druidManaEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Barra de Golpe Blanco (Weapon Swing Timer)", get = function() return db.resourcebars.swingTimerEnabled end, set = function(v) db.resourcebars.swingTimerEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Mini-barra de Tiempo de Reutilizacion Global (GCD)", get = function() return db.resourcebars.gcdBarEnabled end, set = function(v) db.resourcebars.gcdBarEnabled = v; AkameUI:ApplyAll() end },
@@ -197,7 +199,11 @@ local function BuildCatalogSchemas()
             { type = "slider", label = "Maximo de Iconos Visibles",    min = 4,  max = 14, step = 1, get = function() return db.cooldowns.maxIcons end, set = function(v) db.cooldowns.maxIcons = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Incluir Abalorios (Trinkets equipados)", get = function() return db.cooldowns.showTrinkets end, set = function(v) db.cooldowns.showTrinkets = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Resaltar borde cuando falten < 3s", get = function() return db.cooldowns.procGlow end, set = function(v) db.cooldowns.procGlow = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Ventana Monitor de Cortes (Interrupts propios y de Grupo)", get = function() return db.cooldowns.kickTrackerEnabled end, set = function(v) db.cooldowns.kickTrackerEnabled = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Ventana Monitor de Cortes (solo muestra skills aprendidos)", get = function() return db.cooldowns.kickTrackerEnabled end, set = function(v) db.cooldowns.kickTrackerEnabled = v; AkameUI:ApplyAll() end },
+            { type = "choices", label = "Cuando mostrar Monitor de Cortes", get = function() return db.cooldowns.kickShowMode or "combat_group" end, set = function(v) db.cooldowns.kickShowMode = v; AkameUI:ApplyAll() end,
+              options = { { k = "combat_group", l = "Combate o Grupo" }, { k = "group", l = "Solo en Grupo" }, { k = "always", l = "Siempre (si aprendido)" } }
+            },
+            { type = "toggle", label = "Incluir Aturdimientos (ej. Martillo de Justicia si aprendido)", get = function() return db.cooldowns.kickIncludeStuns end, set = function(v) db.cooldowns.kickIncludeStuns = v; AkameUI:ApplyAll() end },
             { type = "slider", label = "Ancho Monitor de Cortes", min = 130, max = 260, step = 5, get = function() return db.cooldowns.kickWidth end, set = function(v) db.cooldowns.kickWidth = v; AkameUI:ApplyAll() end },
         },
 
@@ -225,8 +231,9 @@ local function BuildCatalogSchemas()
         buffreminders = {
             { type = "header", text = "RECORDATORIOS DE BUFFS DE CLASE Y AURAS" },
             { type = "toggle", label = "Estilizar Buffs y Debuffs superiores del Jugador", get = function() return db.buffreminders.skinPlayerAuras end, set = function(v) db.buffreminders.skinPlayerAuras = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Alertar cuando falte Sello / Aura / Bendicion / Intelecto / Entereza / Grito", get = function() return db.buffreminders.showReminders end, set = function(v) db.buffreminders.showReminders = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Mostrar avisos solo en Grupo, Banda o Combate", get = function() return db.buffreminders.onlyInCombatGroup end, set = function(v) db.buffreminders.onlyInCombatGroup = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Alertar cuando falte Buff de Clase (solo skills aprendidos)", get = function() return db.buffreminders.showReminders end, set = function(v) db.buffreminders.showReminders = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Ocultar Avisos de Buffs automaticamente al entrar en Combate", get = function() return db.buffreminders.hideInCombat ~= false end, set = function(v) db.buffreminders.hideInCombat = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Mostrar avisos solo cuando estes en Grupo o Banda", get = function() return db.buffreminders.onlyInCombatGroup end, set = function(v) db.buffreminders.onlyInCombatGroup = v; AkameUI:ApplyAll() end },
             { type = "slider", label = "Tamano de Iconos de Aviso", min = 26, max = 56, step = 2, get = function() return db.buffreminders.reminderSize end, set = function(v) db.buffreminders.reminderSize = v; AkameUI:ApplyAll() end },
         },
 
@@ -263,15 +270,22 @@ local function BuildCatalogSchemas()
             { type = "toggle", label = "Anclar Tooltip al Cursor del Mouse", get = function() return db.qol.tooltipCursor end, set = function(v) db.qol.tooltipCursor = v end },
             { type = "toggle", label = "Anillo Luminoso en el Cursor + Pulso de GCD (Ellesmere Cursor)", get = function() return db.qol.cursorRingEnabled end, set = function(v) db.qol.cursorRingEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Atenuar Mapa Mundial al caminar y mostrar Coordenadas", get = function() return db.qol.mapFadeMoving end, set = function(v) db.qol.mapFadeMoving = v; db.qol.mapCoords = v end },
+            { type = "header", text = "BLIZZARD SKINS+, QUICKDRAW, TIMER MAZMORRA Y SOCIAL" },
+            { type = "toggle", label = "Blizzard Skins+ (Menu ESC, Popups, Listas y Buscador Mazmorras)", get = function() return db.extras.skinBlizzard end, set = function(v) db.extras.skinBlizzard = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Anillo Radial Quickdraw (/quickdraw o /qd)", get = function() return db.extras.quickdraw end, set = function(v) db.extras.quickdraw = v end },
+            { type = "button", label = "Probar Menu Radial Quickdraw ahora mismo", btnText = "Abrir /qd", onClick = function() mainWin:Hide(); AkameUI:ToggleQuickdraw() end },
+            { type = "toggle", label = "Timer Compacto de Mazmorra / Heroica / Raid", get = function() return db.extras.instanceTimer end, set = function(v) db.extras.instanceTimer = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Panel Rapido de Amigos/Hermandad (Clic Der. en Barra Info) y Contactos de Correo", get = function() return db.extras.socialPopup end, set = function(v) db.extras.socialPopup = v; db.extras.mailContacts = v end },
         },
 
         profiles = {
-            { type = "header", text = "DISENOS RAPIDOS POR ROL Y EXPORTACION DE PERFILES" },
+            { type = "header", text = "DISENOS RAPIDOS POR ROL, DUAL-SPEC Y EXPORTACION DE PERFILES" },
             { type = "button", label = "Aplicar Diseno Estandar DPS / Tanque",   btnText = "Aplicar DPS/Tank", onClick = function() AkameUI:ApplyLayoutPreset("dps") end },
             { type = "button", label = "Aplicar Diseno Sanador (Grupo Centrado)",btnText = "Aplicar Healer",   onClick = function() AkameUI:ApplyLayoutPreset("healer") end },
             { type = "button", label = "Aplicar Diseno Compacto Minimalista",    btnText = "Aplicar Compacto", onClick = function() AkameUI:ApplyLayoutPreset("compact") end },
+            { type = "toggle", label = "Cambiar Diseno automaticamente con Doble Especializacion (Spec 1 DPS / Spec 2 Healer)", get = function() return db.extras.dualSpecSwitch end, set = function(v) db.extras.dualSpecSwitch = v end },
             { type = "profilebox" },
-            { type = "button", label = "Restaurar absolutamente toda AkameUI v3.0 de fabrica", btnText = "Reset Total", onClick = function() AkameUI:ResetToDefaults(); RenderPage() end },
+            { type = "button", label = "Restaurar absolutamente toda AkameUI v3.1 de fabrica", btnText = "Reset Total", onClick = function() AkameUI:ResetToDefaults(); RenderPage() end },
         },
     }
 end

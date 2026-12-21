@@ -149,49 +149,63 @@ local function UpdateClassResources()
             end
         end
     elseif cls == "PALADIN" then
-        EnsureSegments(3, w, 11)
-        -- 1: Sello activo, 2: Aura/Furia Justa, 3: Sentencia (Judgement)
-        local hasSeal, _, sDur, sExp = HasPlayerBuffSubstr({ "sello", "seal" })
-        local s1 = segments[1]
-        s1:SetMinMaxValues(0, 1)
-        if isPreview or hasSeal then
-            s1:SetValue(1)
-            s1:SetStatusBarColor(0.96, 0.76, 0.16)
-            local rem = (sExp and sExp > GetTime()) and (sExp - GetTime()) or 0
-            s1.fs:SetText("Sello" .. (rem > 0 and (" " .. AkameUI:FormatTime(rem)) or ""))
-        else
-            s1:SetValue(1)
-            s1:SetStatusBarColor(0.45, 0.12, 0.12)
-            s1.fs:SetText("|cffff6666Sin Sello|r")
+        local knowsSeal = isPreview or AkameUI:PlayerKnowsAnySpell({ 21084, 20154, 20165, 20166, 20164, 53736, 31801, 20375 })
+        local knowsAura = isPreview or ((GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) > 0)
+        local knowsJudge, judgeRec = AkameUI:PlayerKnowsAnySpell({ 20271, 53408, 53407 })
+        if isPreview then knowsJudge = true end
+
+        local activeSlots = {}
+        if knowsSeal then table.insert(activeSlots, "seal") end
+        if knowsAura then table.insert(activeSlots, "aura") end
+        if knowsJudge then table.insert(activeSlots, "judge") end
+
+        if #activeSlots == 0 then
+            HideAllSegments()
+            return
         end
 
-        local s2 = segments[2]
-        local auraIdx = GetShapeshiftForm() or 0
-        s2:SetMinMaxValues(0, 1)
-        if isPreview or auraIdx > 0 then
-            s2:SetValue(1)
-            s2:SetStatusBarColor(0.22, 0.74, 0.96)
-            s2.fs:SetText("Aura OK")
-        else
-            s2:SetValue(1)
-            s2:SetStatusBarColor(0.45, 0.12, 0.12)
-            s2.fs:SetText("|cffff6666Sin Aura|r")
-        end
-
-        local s3 = segments[3]
-        local jStart, jDur = GetSpellCooldown(20271) -- Judgement of Light
-        if not jStart or jStart == 0 then jStart, jDur = GetSpellCooldown("Sentencia de Luz") end
-        if not isPreview and jStart and jStart > 0 and jDur and jDur > 1.5 then
-            local rem = math.max(0, (jStart + jDur) - GetTime())
-            s3:SetMinMaxValues(0, jDur)
-            s3:SetValue(jDur - rem)
-            s3:SetStatusBarColor(0.65, 0.50, 0.15)
-            s3.fs:SetText(string.format("Sent. %.1fs", rem))
-        else
-            s3:SetMinMaxValues(0, 1)
-            s3:SetValue(1)
-            s3:SetStatusBarColor(0.18, 0.82, 0.42)
-            s3.fs:SetText("Sentencia")
+        EnsureSegments(#activeSlots, w, 11)
+        for idx, kind in ipairs(activeSlots) do
+            local seg = segments[idx]
+            seg:SetMinMaxValues(0, 1)
+            if kind == "seal" then
+                local hasSeal, _, _, sExp = HasPlayerBuffSubstr({ "sello", "seal" })
+                if isPreview or hasSeal then
+                    seg:SetValue(1)
+                    seg:SetStatusBarColor(0.96, 0.76, 0.16)
+                    local rem = (sExp and sExp > GetTime()) and (sExp - GetTime()) or 0
+                    seg.fs:SetText("Sello" .. (rem > 0 and (" " .. AkameUI:FormatTime(rem)) or ""))
+                else
+                    seg:SetValue(1)
+                    seg:SetStatusBarColor(0.45, 0.12, 0.12)
+                    seg.fs:SetText("|cffff6666Sin Sello|r")
+                end
+            elseif kind == "aura" then
+                local auraIdx = GetShapeshiftForm() or 0
+                if isPreview or auraIdx > 0 then
+                    seg:SetValue(1)
+                    seg:SetStatusBarColor(0.22, 0.74, 0.96)
+                    seg.fs:SetText("Aura OK")
+                else
+                    seg:SetValue(1)
+                    seg:SetStatusBarColor(0.45, 0.12, 0.12)
+                    seg.fs:SetText("|cffff6666Sin Aura|r")
+                end
+            elseif kind == "judge" then
+                local jName = (judgeRec and judgeRec.name) or 20271
+                local jStart, jDur = GetSpellCooldown(jName)
+                if not isPreview and jStart and jStart > 0 and jDur and jDur > 1.6 then
+                    local rem = math.max(0, (jStart + jDur) - GetTime())
+                    seg:SetMinMaxValues(0, jDur)
+                    seg:SetValue(jDur - rem)
+                    seg:SetStatusBarColor(0.65, 0.50, 0.15)
+                    seg.fs:SetText(string.format("Sent. %.1fs", rem))
+                else
+                    seg:SetValue(1)
+                    seg:SetStatusBarColor(0.18, 0.82, 0.42)
+                    seg.fs:SetText("Sentencia")
+                end
+            end
         end
     elseif cls == "SHAMAN" then
         EnsureSegments(4, w, 10)
@@ -265,6 +279,18 @@ function RB:Apply()
     holder:SetSize(w, h + 18)
     powerBar:SetSize(w, h)
     powerBar:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+    if powerBar.ticks then
+        for i, tk in ipairs(powerBar.ticks) do
+            if db.showTicks ~= false then
+                tk:ClearAllPoints()
+                tk:SetPoint("TOP", powerBar, "TOPLEFT", (w * i) / 4, -1)
+                tk:SetPoint("BOTTOM", powerBar, "BOTTOMLEFT", (w * i) / 4, 1)
+                tk:Show()
+            else
+                tk:Hide()
+            end
+        end
+    end
     druidBar:SetSize(w, 8)
     druidBar:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
     swingBar:SetSize(w, 5)
@@ -297,6 +323,14 @@ function RB:Init()
     spark:SetSize(12, 24)
     spark:Hide()
     powerBar.spark = spark
+
+    -- Hash lines / marcas de umbral 25%, 50%, 75% estilo EllesmereUI ResourceBars
+    powerBar.ticks = {}
+    for i = 1, 3 do
+        local tk = AkameUI:CreateSolidTexture(powerBar, "OVERLAY", 1, 1, 1, 0.22)
+        tk:SetWidth(1)
+        powerBar.ticks[i] = tk
+    end
 
     druidBar = CreateFrame("StatusBar", nil, holder)
     druidBar:SetPoint("TOP", powerBar, "BOTTOM", 0, -2)

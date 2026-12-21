@@ -157,8 +157,8 @@ local function SkinChatFrames()
         chatBg:SetFrameLevel(math.max(0, ChatFrame1:GetFrameLevel() - 1))
 
         local copyBtn = CreateFrame("Button", nil, chatBg)
-        copyBtn:SetSize(46, 16)
-        copyBtn:SetPoint("TOPRIGHT", chatBg, "TOPRIGHT", -6, -6)
+        copyBtn:SetSize(48, 16)
+        copyBtn:SetPoint("BOTTOMRIGHT", chatBg, "TOPRIGHT", 0, 2)
         copyBtn:SetFrameLevel(ChatFrame1:GetFrameLevel() + 4)
         AkameUI:CreateBackdrop(copyBtn, AkameUI.Colors.panel, AkameUI.Colors.border, 1)
         local cfs = copyBtn:CreateFontString(nil, "OVERLAY")
@@ -344,7 +344,11 @@ function CD:Init()
     infoBar:RegisterForClicks("AnyUp")
     infoBar:SetScript("OnClick", function(_, btn)
         if btn == "RightButton" then
-            ToggleFriendsFrame()
+            if AkameUI.ToggleSocialPopup and AkameUI.db.extras and AkameUI.db.extras.socialPopup then
+                AkameUI:ToggleSocialPopup()
+            else
+                ToggleFriendsFrame()
+            end
         else
             ToggleAllBags()
         end

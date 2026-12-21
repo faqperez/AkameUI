@@ -15,35 +15,36 @@ local isPreview = false
 
 local CLASS_REMINDERS = {
     PALADIN = {
-        { label = "Falta Sello",     icon = "Interface\\Icons\\Spell_Holy_RighteousnessAura", minLvl = 1,  patterns = { "sello", "seal" } },
-        { label = "Falta Bendicion", icon = "Interface\\Icons\\Spell_Holy_FistOfJustice",     minLvl = 4,  patterns = { "bendici", "blessing" } },
-        { label = "Falta Aura",      icon = "Interface\\Icons\\Spell_Holy_DevotionAura",      minLvl = 16, checkStance = true },
+        { label = "Falta Sello",     icon = "Interface\\Icons\\Spell_Holy_RighteousnessAura", spellIds = { 21084, 20154, 20165, 20166, 20164, 53736, 31801, 20375 }, patterns = { "sello", "seal" } },
+        { label = "Falta Bendicion", icon = "Interface\\Icons\\Spell_Holy_FistOfJustice",     spellIds = { 19740, 19742, 20217, 20911, 25782, 25894, 25898, 25899 }, patterns = { "bendici", "blessing" } },
+        { label = "Falta Aura",      icon = "Interface\\Icons\\Spell_Holy_DevotionAura",      checkAuraForms = true },
     },
     PRIEST = {
-        { label = "Falta Entereza",      icon = "Interface\\Icons\\Spell_Holy_WordFortitude", minLvl = 1,  patterns = { "entereza", "fortitude" } },
-        { label = "Falta Fuego Interno", icon = "Interface\\Icons\\Spell_Holy_InnerFire",     minLvl = 12, patterns = { "fuego interno", "inner fire" } },
+        { label = "Falta Entereza",      icon = "Interface\\Icons\\Spell_Holy_WordFortitude", spellIds = { 1243, 21562 },  patterns = { "entereza", "fortitude" } },
+        { label = "Falta Fuego Interno", icon = "Interface\\Icons\\Spell_Holy_InnerFire",     spellIds = { 588 },          patterns = { "fuego interno", "inner fire" } },
+        { label = "Falta Espiritu",      icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",  spellIds = { 14752, 27681 }, patterns = { "espiritu divino", "espíritu divino", "divine spirit", "prayer of spirit", "rezo de esp" } },
     },
     MAGE = {
-        { label = "Falta Intelecto", icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", minLvl = 1, patterns = { "intelecto", "intellect", "luminosidad", "brilliance" } },
-        { label = "Falta Armadura",  icon = "Interface\\Icons\\Spell_Frost_FrostArmor02", minLvl = 1, patterns = { "armadura", "armor" } },
+        { label = "Falta Intelecto", icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", spellIds = { 1459, 23028, 61024, 61316 }, patterns = { "intelecto", "intellect", "luminosidad", "brilliance" } },
+        { label = "Falta Armadura",  icon = "Interface\\Icons\\Spell_Frost_FrostArmor02", spellIds = { 168, 7302, 6117, 30482 },    patterns = { "armadura", "armor" } },
     },
     DRUID = {
-        { label = "Falta Marca Salvaje", icon = "Interface\\Icons\\Spell_Nature_Regeneration", minLvl = 1, patterns = { "salvaje", "wild" } },
+        { label = "Falta Marca Salvaje", icon = "Interface\\Icons\\Spell_Nature_Regeneration", spellIds = { 1126, 21849 }, patterns = { "salvaje", "wild" } },
     },
     WARRIOR = {
-        { label = "Falta Grito", icon = "Interface\\Icons\\Ability_Warrior_BattleShout", minLvl = 1, patterns = { "grito", "shout" } },
+        { label = "Falta Grito", icon = "Interface\\Icons\\Ability_Warrior_BattleShout", spellIds = { 6673, 469 }, patterns = { "grito de batalla", "grito de orden", "battle shout", "commanding shout" } },
     },
     SHAMAN = {
-        { label = "Falta Escudo", icon = "Interface\\Icons\\Spell_Nature_LightningShield", minLvl = 8, patterns = { "escudo de rel", "escudo de agua", "escudo de tierra", "shield" } },
+        { label = "Falta Escudo", icon = "Interface\\Icons\\Spell_Nature_LightningShield", spellIds = { 324, 52127, 974 }, patterns = { "escudo de rel", "escudo de agua", "escudo de tierra", "lightning shield", "water shield", "earth shield" } },
     },
     WARLOCK = {
-        { label = "Falta Armadura", icon = "Interface\\Icons\\Spell_Shadow_FelArmour", minLvl = 1, patterns = { "armadura", "piel de demonio", "armor", "demon skin" } },
+        { label = "Falta Armadura", icon = "Interface\\Icons\\Spell_Shadow_FelArmour", spellIds = { 687, 706, 28176 }, patterns = { "armadura", "piel de demonio", "armor", "demon skin" } },
     },
     HUNTER = {
-        { label = "Falta Aspecto", icon = "Interface\\Icons\\Spell_Nature_RavenForm", minLvl = 4, patterns = { "aspecto", "aspect" } },
+        { label = "Falta Aspecto", icon = "Interface\\Icons\\Spell_Nature_RavenForm", spellIds = { 13165, 13163, 5118, 13159, 20043, 34074, 61846 }, patterns = { "aspecto", "aspect" } },
     },
     DEATHKNIGHT = {
-        { label = "Falta Cuerno Invierno", icon = "Interface\\Icons\\INV_Misc_Horn_02", minLvl = 65, patterns = { "cuerno de invierno", "horn of winter", "fuerza de tierra" } },
+        { label = "Falta Cuerno Invierno", icon = "Interface\\Icons\\INV_Misc_Horn_02", spellIds = { 57330 }, patterns = { "cuerno de invierno", "horn of winter", "fuerza de tierra", "strength of earth" } },
     },
 }
 
@@ -128,6 +129,10 @@ local function UpdateReminders()
             reminderHolder:Hide()
             return
         end
+        if db.hideInCombat ~= false and UnitAffectingCombat("player") then
+            reminderHolder:Hide()
+            return
+        end
         if db.onlyInCombatGroup and not UnitAffectingCombat("player") and GetNumPartyMembers() == 0 and GetNumRaidMembers() == 0 then
             reminderHolder:Hide()
             return
@@ -142,19 +147,21 @@ local function UpdateReminders()
         }
     else
         local _, cls = UnitClass("player")
-        local lvl = UnitLevel("player") or 1
         local checks = cls and CLASS_REMINDERS[cls]
         if checks then
             for _, rule in ipairs(checks) do
-                if lvl >= (rule.minLvl or 1) then
-                    local ok = false
-                    if rule.checkStance then
-                        ok = (GetShapeshiftForm() or 0) > 0
-                    elseif rule.patterns then
-                        ok = HasAnyBuffMatch(rule.patterns)
-                    end
-                    if not ok then
+                if rule.checkAuraForms then
+                    local numForms = GetNumShapeshiftForms and GetNumShapeshiftForms() or 0
+                    if numForms > 0 and (GetShapeshiftForm() or 0) == 0 then
                         table.insert(missing, rule)
+                    end
+                elseif rule.spellIds then
+                    local knows, learned = AkameUI:PlayerKnowsAnySpell(rule.spellIds)
+                    if knows and not HasAnyBuffMatch(rule.patterns) then
+                        table.insert(missing, {
+                            label = rule.label,
+                            icon = (learned and learned.icon) or rule.icon,
+                        })
                     end
                 end
             end
@@ -167,7 +174,7 @@ local function UpdateReminders()
     end
 
     local size = db.reminderSize or 36
-    local gap = 16
+    local gap = 64
     local totalW = #missing * size + (#missing - 1) * gap
     reminderHolder:SetSize(totalW, size + 16)
     reminderHolder:Show()
@@ -243,6 +250,8 @@ function BR:Init()
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
     ev:RegisterEvent("PARTY_MEMBERS_CHANGED")
+    ev:RegisterEvent("SPELLS_CHANGED")
+    ev:RegisterEvent("LEARNED_SPELL_IN_TAB")
     ev:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_AURA" and unit ~= "player" then return end
         UpdateReminders()

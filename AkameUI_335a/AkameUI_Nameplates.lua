@@ -162,8 +162,8 @@ end
 -- Construcción y Actualización de cada Nameplate 3.3.5a
 -------------------------------------------------------------------------------
 local function StyleCastbarOnPlate(plate)
-    local cb = plate.castBar
-    if not cb or not cb:IsShown() then
+    local origCB = plate.castBar
+    if not origCB or not origCB:IsShown() then
         if plate.castWrap then plate.castWrap:Hide() end
         return
     end
@@ -172,20 +172,45 @@ local function StyleCastbarOnPlate(plate)
     local cols = db.colors
     knownCasterNames[plate.rawName or ""] = true
 
-    plate.castWrap:SetSize(db.width, db.castHeight)
+    origCB:SetStatusBarTexture("")
+    origCB:SetAlpha(0)
+
+    local cb = plate.customCastBar
+    plate.castWrap:SetSize(plate.container:GetWidth(), db.castHeight or 11)
     plate.castWrap:Show()
 
     cb:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+    local minV, maxV = origCB:GetMinMaxValues()
+    local curV = origCB:GetValue() or 0
+    if not maxV or maxV <= 0 then maxV = 1 end
+    cb:SetMinMaxValues(minV or 0, maxV)
+    cb:SetValue(curV)
+
+    local spTex = plate.spellIcon and plate.spellIcon:GetTexture()
+    if spTex and spTex ~= "" then
+        plate.customSpellIcon:SetTexture(spTex)
+        plate.customSpellIcon:Show()
+    else
+        plate.customSpellIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+        plate.customSpellIcon:Show()
+    end
+
     local uninterruptible = plate.castShield and plate.castShield:IsShown()
 
     -- Resolver nombre del hechizo (desde target/focus/mouseover o CombatLog)
     local spellLabel = activeCastByMobName[plate.rawName or ""]
     if plate.isTarget and UnitExists("target") then
-        spellLabel = UnitCastingInfo("target") or UnitChannelInfo("target") or spellLabel
+        local tSpell, _, _, _, _, _, _, _, tNotInt = UnitCastingInfo("target")
+        if not tSpell then
+            tSpell, _, _, _, _, _, _, tNotInt = UnitChannelInfo("target")
+        end
+        if tSpell then
+            spellLabel = tSpell
+            if tNotInt ~= nil then uninterruptible = tNotInt and true or false end
+        end
     end
 
-    local cur, max = cb:GetValue(), select(2, cb:GetMinMaxValues())
-    local rem = (max and cur) and math.max(0, max - cur) or 0
+    local rem = math.max(0, maxV - curV)
     plate.castTimeFS:SetText(rem > 0 and string.format("%.1fs", rem) or "")
 
     if uninterruptible then
@@ -203,13 +228,47 @@ local function StyleCastbarOnPlate(plate)
     end
 end
 
+local function SuppressBlizzardPlateArt(p)
+    -- En WotLK 3.3.5a, SetTexCoord(0,0,0,0) oculta texturas de C++ sin romper :IsShown() ni :GetVertexColor(),
+    -- y SetWidth(0.001) + SetAlpha(0) oculta FontStrings sin llamar :SetTexture() (que daba error en FontString).
+    for _, tex in ipairs({ p.threatGlow, p.healthBorder, p.castBorder, p.castShield, p.bossIcon, p.eliteIcon, p.spellIcon }) do
+        if tex and tex.SetTexCoord then
+            tex:SetTexCoord(0, 0, 0, 0)
+        end
+    end
+    if p.spellIcon and p.spellIcon.SetWidth then p.spellIcon:SetWidth(0.001) end
+    if p.highlightTex and p.highlightTex.SetTexture then
+        p.highlightTex:SetTexture(nil)
+        p.highlightTex:SetAlpha(0)
+    end
+    if p.origName then
+        if p.origName.SetWidth then p.origName:SetWidth(0.001) end
+        if p.origName.SetAlpha then p.origName:SetAlpha(0) end
+    end
+    if p.origLevel then
+        if p.origLevel.SetWidth then p.origLevel:SetWidth(0.001) end
+        if p.origLevel.SetAlpha then p.origLevel:SetAlpha(0) end
+    end
+    if p.healthBar then
+        p.healthBar:SetStatusBarTexture("")
+        p.healthBar:SetAlpha(0)
+    end
+    if p.castBar then
+        p.castBar:SetStatusBarTexture("")
+        p.castBar:SetAlpha(0)
+    end
+end
+
 local function UpdatePlate(frame)
     local plate = plates[frame]
     if not plate or not AkameUI.db or not AkameUI.db.nameplates.enabled then return end
     local db = AkameUI.db.nameplates
 
-    plate.rawName = plate.origName:GetText() or ""
-    local lvl = plate.origLevel:GetText() or ""
+    SuppressBlizzardPlateArt(plate)
+    plate.origR, plate.origG, plate.origB = plate.healthBar:GetStatusBarColor()
+
+    plate.rawName = (plate.origName and plate.origName:GetText()) or ""
+    local lvl = (plate.origLevel and plate.origLevel:GetText()) or ""
     local isBoss = plate.bossIcon and plate.bossIcon:IsShown()
     local isElite = plate.eliteIcon and plate.eliteIcon:IsShown()
 
@@ -281,8 +340,11 @@ local function HookNameplate(frame)
         healthBar = healthBar,
         castBar = castBar,
         threatGlow = threatGlow,
+        healthBorder = healthBorder,
+        castBorder = castBorder,
         castShield = castShield,
         spellIcon = spellIcon,
+        highlightTex = highlightTex,
         origName = nameText,
         origLevel = levelText,
         bossIcon = bossIcon,
@@ -296,27 +358,19 @@ local function HookNameplate(frame)
         p.origR, p.origG, p.origB = r, g, b
     end)
 
-    -- Ocultar arte viejo de Blizzard manteniendo healthBar funcional en 0 alpha
-    for _, reg in ipairs({ threatGlow, healthBorder, castBorder, highlightTex, nameText, levelText, bossIcon, eliteIcon }) do
-        if reg then
-            reg:SetTexture(nil)
-            reg:SetAlpha(0)
-            reg:Hide()
-        end
-    end
-    if castShield then castShield:SetAlpha(0) end
-    healthBar:SetStatusBarTexture("")
-    healthBar:SetAlpha(0)
+    SuppressBlizzardPlateArt(p)
 
     local c = CreateFrame("Frame", nil, frame)
     c:SetPoint("CENTER", frame, "CENTER", 0, 0)
     c:SetSize(136, 13)
+    c:SetFrameLevel(math.max(1, frame:GetFrameLevel() + 2))
     AkameUI:CreateBackdrop(c, AkameUI.Colors.bg, { 0.08, 0.08, 0.12, 1 }, 1)
     p.container = c
 
     local hp = CreateFrame("StatusBar", nil, c)
     hp:SetPoint("TOPLEFT", 1, -1)
     hp:SetPoint("BOTTOMRIGHT", -1, 1)
+    hp:SetFrameLevel(c:GetFrameLevel() + 1)
     hp:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
     local hpBg = AkameUI:CreateSolidTexture(hp, "BACKGROUND", 0.05, 0.05, 0.08, 0.92)
     hpBg:SetAllPoints(hp)
@@ -325,7 +379,7 @@ local function HookNameplate(frame)
     local nameFS = hp:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(nameFS, 10, "OUTLINE", true)
     nameFS:SetPoint("BOTTOMLEFT", c, "TOPLEFT", 0, 2)
-    nameFS:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", -24, 2)
+    nameFS:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", -2, 2)
     nameFS:SetJustifyH("LEFT")
     nameFS:SetWordWrap(false)
     p.nameFS = nameFS
@@ -355,27 +409,30 @@ local function HookNameplate(frame)
         raidIcon:SetPoint("RIGHT", c, "LEFT", -14, 0)
     end
 
-    -- Contenedor limpio para la Castbar debajo de la placa
+    -- Contenedor independiente para la Castbar debajo de la placa (sin reparentar castBar C++)
     local cw = CreateFrame("Frame", nil, c)
     cw:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 0, -2)
     cw:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", 0, -2)
     cw:SetHeight(11)
+    cw:SetFrameLevel(c:GetFrameLevel() + 1)
     AkameUI:CreateBackdrop(cw, AkameUI.Colors.bg, AkameUI.Colors.border, 1)
     cw:Hide()
     p.castWrap = cw
 
-    castBar:SetParent(cw)
-    castBar:ClearAllPoints()
-    castBar:SetPoint("TOPLEFT", cw, "TOPLEFT", 13, -1)
-    castBar:SetPoint("BOTTOMRIGHT", cw, "BOTTOMRIGHT", -1, 1)
+    local customSpellIcon = cw:CreateTexture(nil, "ARTWORK")
+    customSpellIcon:SetPoint("TOPLEFT", cw, "TOPLEFT", 1, -1)
+    customSpellIcon:SetSize(11, 9)
+    AkameUI:SkinIcon(customSpellIcon)
+    p.customSpellIcon = customSpellIcon
 
-    if spellIcon then
-        spellIcon:SetParent(cw)
-        spellIcon:ClearAllPoints()
-        spellIcon:SetPoint("TOPLEFT", cw, "TOPLEFT", 1, -1)
-        spellIcon:SetSize(11, 9)
-        AkameUI:SkinIcon(spellIcon)
-    end
+    local customCB = CreateFrame("StatusBar", nil, cw)
+    customCB:SetPoint("TOPLEFT", cw, "TOPLEFT", 13, -1)
+    customCB:SetPoint("BOTTOMRIGHT", cw, "BOTTOMRIGHT", -1, 1)
+    customCB:SetFrameLevel(cw:GetFrameLevel() + 1)
+    customCB:SetStatusBarTexture(AkameUI:GetStatusBarTexture())
+    local cbBg = AkameUI:CreateSolidTexture(customCB, "BACKGROUND", 0.04, 0.04, 0.06, 0.92)
+    cbBg:SetAllPoints(customCB)
+    p.customCastBar = customCB
 
     local cShield = cw:CreateTexture(nil, "OVERLAY")
     cShield:SetTexture(AkameUI.Media.CAST_SHIELD)
@@ -384,15 +441,15 @@ local function HookNameplate(frame)
     cShield:Hide()
     p.customShield = cShield
 
-    local castNameFS = castBar:CreateFontString(nil, "OVERLAY")
+    local castNameFS = customCB:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(castNameFS, 8.5, "OUTLINE", true)
-    castNameFS:SetPoint("LEFT", castBar, "LEFT", 3, 0)
+    castNameFS:SetPoint("LEFT", customCB, "LEFT", 3, 0)
     castNameFS:SetJustifyH("LEFT")
     p.castNameFS = castNameFS
 
-    local castTimeFS = castBar:CreateFontString(nil, "OVERLAY")
+    local castTimeFS = customCB:CreateFontString(nil, "OVERLAY")
     AkameUI:SetFont(castTimeFS, 8.5, "OUTLINE", false)
-    castTimeFS:SetPoint("RIGHT", castBar, "RIGHT", -2, 0)
+    castTimeFS:SetPoint("RIGHT", customCB, "RIGHT", -2, 0)
     p.castTimeFS = castTimeFS
 
     plates[frame] = p
@@ -404,32 +461,45 @@ local function IsBlizzardNameplate(frame)
     if frame:GetName() then return false end
     local _, r2 = frame:GetRegions()
     if not r2 or r2:GetObjectType() ~= "Texture" then return false end
-    return r2:GetTexture() == "Interface\\Tooltips\\Nameplate-Border"
+    local tex = tostring(r2:GetTexture() or ""):lower()
+    return tex:find("nameplate%-border") ~= nil
+end
+
+local function ScanWorldFramePlates()
+    local num = WorldFrame:GetNumChildren()
+    lastChildCount = num
+    for i = 1, num do
+        local child = select(i, WorldFrame:GetChildren())
+        if child and not plates[child] and IsBlizzardNameplate(child) then
+            local ok, err = pcall(HookNameplate, child)
+            if not ok then
+                AkameUI:PrintError("Nameplate hook: " .. tostring(err))
+            end
+        end
+    end
 end
 
 function NP:Apply()
+    ScanWorldFramePlates()
     for frame in pairs(plates) do
         if frame:IsShown() then UpdatePlate(frame) end
     end
 end
 
 function NP:Init()
-    local scanner = CreateFrame("Frame")
+    local scanner = CreateFrame("Frame", nil, WorldFrame)
     local scanAcc = 0
+    local deepAcc = 0
     scanner:SetScript("OnUpdate", function(_, elapsed)
         if not (AkameUI.db and AkameUI.db.nameplates and AkameUI.db.nameplates.enabled) then return end
         local num = WorldFrame:GetNumChildren()
-        if num ~= lastChildCount then
-            lastChildCount = num
-            for i = 1, num do
-                local child = select(i, WorldFrame:GetChildren())
-                if child and not plates[child] and IsBlizzardNameplate(child) then
-                    HookNameplate(child)
-                end
-            end
+        deepAcc = deepAcc + elapsed
+        if num ~= lastChildCount or deepAcc >= 1.0 then
+            deepAcc = 0
+            ScanWorldFramePlates()
         end
         scanAcc = scanAcc + elapsed
-        if scanAcc >= 0.08 then
+        if scanAcc >= 0.06 then
             scanAcc = 0
             for frame in pairs(plates) do
                 if frame:IsShown() then UpdatePlate(frame) end
@@ -438,9 +508,11 @@ function NP:Init()
     end)
 
     scanner:RegisterEvent("PLAYER_LOGIN")
+    scanner:RegisterEvent("PLAYER_ENTERING_WORLD")
+    scanner:RegisterEvent("PLAYER_TARGET_CHANGED")
     scanner:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     scanner:SetScript("OnEvent", function(_, event, _, subEvent, _, srcName, srcFlags, _, _, _, _, spellName)
-        if event == "PLAYER_LOGIN" then
+        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
             if AkameUI.db and AkameUI.db.nameplates and AkameUI.db.nameplates.enabled and IsAddOnLoaded and IsAddOnLoaded("TidyPlates") then
                 if _G.TidyPlatesCore and _G.TidyPlatesCore.SetScript then
                     _G.TidyPlatesCore:SetScript("OnUpdate", nil)
@@ -449,6 +521,10 @@ function NP:Init()
                 pcall(DisableAddOn, "TidyPlates")
                 pcall(DisableAddOn, "TidyPlates_ThreatPlates")
             end
+            ScanWorldFramePlates()
+            return
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            NP:Apply()
             return
         end
         if not srcName then return end

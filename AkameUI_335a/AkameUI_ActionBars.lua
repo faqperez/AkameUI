@@ -13,6 +13,26 @@ local holders = {}
 local skinnedButtons = {}
 local kbFrame = nil
 local hoveredKBButton = nil
+local isDraggingSpellGrid = false
+
+local function UpdateEmptyButtonBackdrop(btn)
+    if not btn or not btn._akameBg then return end
+    local db = AkameUI.db and AkameUI.db.actionbars
+    local showEmpty = (db and db.showEmptySlots) or isDraggingSpellGrid or (kbFrame and kbFrame:IsShown()) or (btn._akameHolder and btn._akameHolder._preview)
+    if not showEmpty and btn.action and HasAction then
+        local has = HasAction(btn.action)
+        local hk = _G[(btn:GetName() or "") .. "HotKey"]
+        if has then
+            btn._akameBg:Show()
+            if hk and db and db.showHotkeys then hk:Show() end
+        else
+            btn._akameBg:Hide()
+            if hk then hk:Hide() end
+        end
+    else
+        btn._akameBg:Show()
+    end
+end
 
 local BAR_DEFS = {
     { key = "bar1",      label = "Barra 1 (Principal)", pt = "BOTTOM",      x =    0, y =  26, count = 12, prefix = "ActionButton",              bonusPrefix = "BonusActionButton", bindPrefix = "ACTIONBUTTON" },
@@ -206,6 +226,8 @@ local function SkinButton(btn, bindCmd)
         count:ClearAllPoints()
         count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 2)
     end
+
+    UpdateEmptyButtonBackdrop(btn)
 end
 
 local function StripBlizzardMainBarChrome()
@@ -527,6 +549,9 @@ function AB:Init()
             onPreview = function(on)
                 h._preview = on
                 h:_updateFade(on)
+                local bList, bbList = CollectBarButtons(def)
+                for _, b in ipairs(bList) do UpdateEmptyButtonBackdrop(b) end
+                for _, bb in ipairs(bbList) do UpdateEmptyButtonBackdrop(bb) end
             end,
         })
     end
@@ -536,7 +561,26 @@ function AB:Init()
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
     ev:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
-    ev:SetScript("OnEvent", function() AB:Apply() end)
+    ev:RegisterEvent("ACTIONBAR_SHOWGRID")
+    ev:RegisterEvent("ACTIONBAR_HIDEGRID")
+    ev:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+    ev:RegisterEvent("ACTIONBAR_PAGE_CHANGED")
+    ev:RegisterEvent("UPDATE_BONUS_ACTIONBAR")
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "ACTIONBAR_SHOWGRID" then
+            isDraggingSpellGrid = true
+            for btn in pairs(skinnedButtons) do UpdateEmptyButtonBackdrop(btn) end
+            return
+        elseif event == "ACTIONBAR_HIDEGRID" then
+            isDraggingSpellGrid = false
+            for btn in pairs(skinnedButtons) do UpdateEmptyButtonBackdrop(btn) end
+            return
+        elseif event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_BONUS_ACTIONBAR" then
+            for btn in pairs(skinnedButtons) do UpdateEmptyButtonBackdrop(btn) end
+            return
+        end
+        AB:Apply()
+    end)
 
     self:Apply()
 end

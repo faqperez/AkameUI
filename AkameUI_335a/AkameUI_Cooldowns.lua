@@ -14,33 +14,53 @@ local kickRows = {}
 local activeKicks = {}
 local isPreview = false
 
--- Hechizos de Corte (Interrupts) de WotLK 3.3.5a y su CD base en segundos
+-- Hechizos de Corte reales (Interrupts) de WotLK 3.3.5a y su CD base en segundos
 local INTERRUPT_SPELLS = {
-    [1766]  = { cd = 10, icon = "Interface\\Icons\\Ability_Kick",               name = "Patada" },
-    [6552]  = { cd = 10, icon = "Interface\\Icons\\INV_Gauntlets_04",           name = "Zurrar" },
-    [72]    = { cd = 12, icon = "Interface\\Icons\\Ability_Warrior_ShieldBash", name = "Azote escudo" },
+    [1766]  = { cd = 10, icon = "Interface\\Icons\\Ability_Kick",                 name = "Patada" },
+    [6552]  = { cd = 10, icon = "Interface\\Icons\\INV_Gauntlets_04",             name = "Zurrar" },
+    [72]    = { cd = 12, icon = "Interface\\Icons\\Ability_Warrior_ShieldBash",   name = "Azote escudo" },
     [47528] = { cd = 10, icon = "Interface\\Icons\\Spell_DeathKnight_MindFreeze", name = "Helada mental" },
-    [2139]  = { cd = 24, icon = "Interface\\Icons\\Spell_Frost_IceShock",       name = "Contrahechizo" },
-    [57994] = { cd =  6, icon = "Interface\\Icons\\Spell_Nature_Cyclone",       name = "Corte viento" },
-    [853]   = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",     name = "Martillo just." },
-    [34490] = { cd = 20, icon = "Interface\\Icons\\Ability_TheBlackArrow",      name = "Disparo silen." },
-    [16979] = { cd = 15, icon = "Interface\\Icons\\Ability_Hunter_Pet_Bear",    name = "Carga feral" },
-    [19647] = { cd = 24, icon = "Interface\\Icons\\Spell_Shadow_MindRot",       name = "Bloqueo hech." },
-    [15487] = { cd = 45, icon = "Interface\\Icons\\Spell_Shadow_ImpPhaseShift", name = "Silencio" },
+    [2139]  = { cd = 24, icon = "Interface\\Icons\\Spell_Frost_IceShock",         name = "Contrahechizo" },
+    [57994] = { cd =  6, icon = "Interface\\Icons\\Spell_Nature_Cyclone",         name = "Corte viento" },
+    [34490] = { cd = 20, icon = "Interface\\Icons\\Ability_TheBlackArrow",        name = "Disparo silen." },
+    [16979] = { cd = 15, icon = "Interface\\Icons\\Ability_Hunter_Pet_Bear",      name = "Carga feral" },
+    [19647] = { cd = 24, icon = "Interface\\Icons\\Spell_Shadow_MindRot",         name = "Bloqueo hech." },
+    [19244] = { cd = 24, icon = "Interface\\Icons\\Spell_Shadow_MindRot",         name = "Bloqueo hech." },
+    [15487] = { cd = 45, icon = "Interface\\Icons\\Spell_Shadow_ImpPhaseShift",   name = "Silencio" },
+    [853]   = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",       name = "Martillo just.", isStun = true },
+    [5588]  = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",       name = "Martillo just.", isStun = true },
+    [5589]  = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",       name = "Martillo just.", isStun = true },
+    [10308] = { cd = 60, icon = "Interface\\Icons\\Spell_Holy_SealOfMight",       name = "Martillo just.", isStun = true },
 }
 
-local CLASS_DEFAULT_KICK = {
-    ROGUE       = 1766,
-    WARRIOR     = 6552,
-    DEATHKNIGHT = 47528,
-    MAGE        = 2139,
-    SHAMAN      = 57994,
-    PALADIN     = 853,
-    HUNTER      = 34490,
-    DRUID       = 16979,
-    WARLOCK     = 19647,
-    PRIEST      = 15487,
+local TRUE_PLAYER_KICK_ORDER = { 57994, 1766, 6552, 72, 47528, 2139, 34490, 16979, 19647, 19244, 15487 }
+local STUN_PLAYER_KICK_ORDER = { 10308, 5589, 5588, 853 }
+
+local PARTY_TRUE_KICK = {
+    ROGUE       = { id = 1766,  minLvl = 12 },
+    WARRIOR     = { id = 6552,  minLvl = 12 },
+    DEATHKNIGHT = { id = 47528, minLvl = 57 },
+    MAGE        = { id = 2139,  minLvl = 24 },
+    SHAMAN      = { id = 57994, minLvl = 16 },
 }
+
+local function GetPlayerLearnedKick(includeStuns)
+    for _, spId in ipairs(TRUE_PLAYER_KICK_ORDER) do
+        local knows, rec = AkameUI:PlayerKnowsSpell(spId)
+        if knows then
+            return spId, rec
+        end
+    end
+    if includeStuns then
+        for _, spId in ipairs(STUN_PLAYER_KICK_ORDER) do
+            local knows, rec = AkameUI:PlayerKnowsSpell(spId)
+            if knows then
+                return spId, rec
+            end
+        end
+    end
+    return nil, nil
+end
 
 local function CreateCDIcon(parent, size)
     local f = CreateFrame("Frame", nil, parent)
@@ -204,20 +224,62 @@ local function UpdateKickTracker()
 
     if isPreview then
         entries = {
-            { player = UnitName("player") or "Vermupala", class = select(2, UnitClass("player")) or "PALADIN", spellId = 853, exp = 0, cd = 60 },
+            { player = UnitName("player") or "Vermupala", class = select(2, UnitClass("player")) or "SHAMAN", spellId = 57994, exp = 0, cd = 6 },
             { player = "Shadowrogue", class = "ROGUE", spellId = 1766, exp = now + 5.4, cd = 10 },
             { player = "Arthasdk", class = "DEATHKNIGHT", spellId = 47528, exp = 0, cd = 10 },
         }
     else
-        local units = { "player" }
-        for i = 1, GetNumPartyMembers() do table.insert(units, "party" .. i) end
-        for _, u in ipairs(units) do
+        local inGroup = (GetNumPartyMembers() or 0) > 0 or (GetNumRaidMembers() or 0) > 0
+        local inCombat = UnitAffectingCombat("player") and true or false
+        local mode = db.kickShowMode or "combat_group"
+        if mode == "group" and not inGroup then
+            kickFrame:Hide()
+            return
+        elseif mode == "combat_group" and not inGroup and not inCombat then
+            kickFrame:Hide()
+            return
+        end
+
+        -- 1. Jugador propio: SOLO aparece si realmente tiene aprendido el skill de corte en su Libro de Hechizos
+        local mySpId, myLearned = GetPlayerLearnedKick(db.kickIncludeStuns)
+        if mySpId and INTERRUPT_SPELLS[mySpId] then
+            local uname = UnitName("player") or "Jugador"
+            local _, cls = UnitClass("player")
+            local expTime = 0
+            local cdTotal = INTERRUPT_SPELLS[mySpId].cd
+            if myLearned and myLearned.name then
+                local st, dur = GetSpellCooldown(myLearned.name)
+                if st and st > 0 and dur and dur > 1.6 then
+                    expTime = st + dur
+                    cdTotal = dur
+                end
+            end
+            local rec = activeKicks[uname]
+            if expTime == 0 and rec and rec.exp > now then
+                expTime = rec.exp
+            end
+            table.insert(entries, {
+                player = uname,
+                class = cls,
+                spellId = mySpId,
+                exp = expTime,
+                cd = cdTotal,
+            })
+        end
+
+        -- 2. Miembros de Grupo: mostrar quienes usaron un corte real o clases con corte de nivel suficiente
+        for i = 1, GetNumPartyMembers() or 0 do
+            local u = "party" .. i
             if UnitExists(u) then
                 local uname = UnitName(u)
                 local _, cls = UnitClass(u)
+                local ulvl = UnitLevel(u) or 1
                 local rec = uname and activeKicks[uname]
-                local spId = (rec and rec.spellId) or (cls and CLASS_DEFAULT_KICK[cls])
-                if spId and INTERRUPT_SPELLS[spId] then
+                local spId = rec and rec.spellId
+                if not spId and cls and PARTY_TRUE_KICK[cls] and ulvl >= PARTY_TRUE_KICK[cls].minLvl then
+                    spId = PARTY_TRUE_KICK[cls].id
+                end
+                if spId and INTERRUPT_SPELLS[spId] and (not INTERRUPT_SPELLS[spId].isStun or db.kickIncludeStuns) then
                     table.insert(entries, {
                         player = uname,
                         class = cls,
