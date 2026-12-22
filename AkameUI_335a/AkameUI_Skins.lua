@@ -893,15 +893,27 @@ local function RecolorQuestAndGossipFonts()
         local obj = _G["QuestInfoObjective" .. i]
         if obj and obj.SetTextColor then obj:SetTextColor(0.86, 0.88, 0.94) end
     end
-    for i = 1, 32 do
-        local gb = _G["GossipTitleButton" .. i]
-        if gb and gb.SetTextColor then gb:SetTextColor(0.94, 0.95, 0.98) end
-        local gfs = gb and gb.GetFontString and gb:GetFontString()
-        if gfs then gfs:SetTextColor(0.94, 0.95, 0.98) end
+    local function LightenDarkQuestText(btn)
+        if not btn or not btn.GetText then return end
+        local txt = btn:GetText()
+        if type(txt) == "string" and txt ~= "" then
+            local fixed = txt
+                :gsub("|c[fF][fF]000000", "|cffffd100")
+                :gsub("|c[fF][fF]191919", "|cffffd100")
+                :gsub("|c[fF][fF]333333", "|cffffd100")
+                :gsub("|c[fF][fF]0000[fF][fF]", "|cff38bdf8")
+                :gsub("|c[fF][fF]0008e8", "|cff38bdf8")
+            if fixed ~= txt then
+                btn:SetText(fixed)
+            end
+        end
+        local fs = btn.GetFontString and btn:GetFontString()
+        if fs then fs:SetTextColor(1.0, 0.88, 0.42) end
+    end
 
-        local qb = _G["QuestTitleButton" .. i]
-        local qfs = qb and qb.GetFontString and qb:GetFontString()
-        if qfs then qfs:SetTextColor(0.94, 0.95, 0.98) end
+    for i = 1, 32 do
+        LightenDarkQuestText(_G["GossipTitleButton" .. i])
+        LightenDarkQuestText(_G["QuestTitleButton" .. i])
     end
 end
 

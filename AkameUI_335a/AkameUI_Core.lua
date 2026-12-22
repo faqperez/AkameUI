@@ -9,7 +9,7 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.2.1"
+AkameUI.Version = "3.2.2"
 do
     local maj, min, pat = AkameUI.Version:match("(%d+)%.(%d+)%.?(%d*)")
     AkameUI.VersionNum = (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
