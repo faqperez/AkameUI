@@ -327,6 +327,25 @@ local function FormatChatLine(text)
         text = text:gsub("(|Hplayer:[^|]+|h.-|h)%s+yells:%s*", "%1 |cffef4444[Grita]|r: ")
     end
 
+    -- Apellido de Cuenta (AkameSurnames) inyectado limpiamente junto al nombre del jugador
+    local sMap = _G.AkameSurnames
+    if sMap and text:find("|Hplayer:", 1, true) then
+        text = text:gsub("(|Hplayer:([^:|]+)[^|]*|h)(.-)(|h)", function(openTag, rawPlayer, display, closeTag)
+            local baseName = rawPlayer:match("^([^%-]+)") or rawPlayer
+            local sn = sMap[baseName]
+            if sn and sn ~= "" and not display:find(sn, 1, true) then
+                if display:sub(-2) == "|r" then
+                    return openTag .. display:sub(1, -3) .. " " .. sn .. "|r" .. closeTag
+                elseif display:sub(-1) == "]" then
+                    return openTag .. display:sub(1, -2) .. " " .. sn .. "]" .. closeTag
+                else
+                    return openTag .. display .. " " .. sn .. closeTag
+                end
+            end
+            return openTag .. display .. closeTag
+        end)
+    end
+
     if db.clickableURLs then
         text = FormatURLsInText(text)
     end
