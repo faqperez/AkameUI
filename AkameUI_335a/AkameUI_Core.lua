@@ -9,7 +9,7 @@ local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 _G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.2.3"
+AkameUI.Version = "3.2.4"
 do
     local maj, min, pat = AkameUI.Version:match("(%d+)%.(%d+)%.?(%d*)")
     AkameUI.VersionNum = (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
@@ -322,6 +322,7 @@ AkameUI.Defaults = {
         showCoords          = true,
         showClock           = true,
         showZone            = true,
+        wheelZoom           = true,
         buttonDrawerEnabled = true, -- Agrupar botones de addons en 1 solo botón acorde al mapa
         drawerCols          = 4,
         drawerBtnSize       = 26,

@@ -235,6 +235,9 @@ function MM:Apply()
     if db.showZone then zoneText:Show() else zoneText:Hide() end
     if db.showClock then clockText:Show() else clockText:Hide() end
     if db.showCoords then coordText:Show() else coordText:Hide() end
+    if Minimap.EnableMouseWheel then
+        Minimap:EnableMouseWheel(db.wheelZoom ~= false)
+    end
 
     RefreshAddonDrawer()
 end
@@ -330,8 +333,9 @@ function MM:Init()
     drawerBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Zoom con rueda + menú de rastreo con clic derecho
-    Minimap:EnableMouseWheel(true)
+    Minimap:EnableMouseWheel(db.wheelZoom ~= false)
     Minimap:SetScript("OnMouseWheel", function(_, delta)
+        if AkameUI.db and AkameUI.db.minimap and AkameUI.db.minimap.wheelZoom == false then return end
         if delta > 0 then Minimap_ZoomIn() else Minimap_ZoomOut() end
     end)
     Minimap:HookScript("OnMouseUp", function(_, button)
