@@ -353,7 +353,7 @@ function AkameUI:ShowSetupWizard()
     local sub = w:CreateFontString(nil, "OVERLAY")
     self:SetFont(sub, 11, "OUTLINE", true)
     sub:SetPoint("TOP", logo, "BOTTOM", 0, -6)
-    sub:SetText("Asistente Rapido EllesmereUI Suite v" .. self.Version .. " (WotLK 3.3.5a)")
+    sub:SetText("Asistente Rapido AkameUI Suite v" .. self.Version .. " (WotLK 3.3.5a)")
 
     -- 1. Selección de Tema
     local tLbl = w:CreateFontString(nil, "OVERLAY")
@@ -363,7 +363,7 @@ function AkameUI:ShowSetupWizard()
 
     local themeKeys = {
         { k = "crimson", l = "Akame Carmesi" },
-        { k = "emerald", l = "Ellesmere" },
+        { k = "emerald", l = "Esmeralda" },
         { k = "cyan",    l = "Escarcha" },
         { k = "gold",    l = "Luz Sagrada" },
     }

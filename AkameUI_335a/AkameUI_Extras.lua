@@ -107,7 +107,7 @@ end
 
 function AkameUI:ToggleQuickdraw()
     if not (self.db and self.db.extras and self.db.extras.quickdraw) then
-        self:Print("Quickdraw esta desactivado en /eui > QoL.")
+        self:Print("Quickdraw esta desactivado en /aui > QoL.")
         return
     end
     local f = EnsureQuickdraw()

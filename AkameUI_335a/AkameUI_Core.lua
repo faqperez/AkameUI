@@ -7,9 +7,8 @@
 local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
-_G.EllesmereUI = AkameUI -- Alias de compatibilidad para macros/scripts EllesmereUI
 
-AkameUI.Version = "3.2.4"
+AkameUI.Version = "3.2.5"
 do
     local maj, min, pat = AkameUI.Version:match("(%d+)%.(%d+)%.?(%d*)")
     AkameUI.VersionNum = (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
@@ -58,7 +57,7 @@ AkameUI.Themes = {
         hex         = "dc2626",
     },
     emerald = {
-        label       = "Ellesmere Esmeralda",
+        label       = "Esmeralda",
         accent      = { 0.063, 0.725, 0.506, 1.00 }, -- #10B981 (Original EUI)
         accentHover = { 0.204, 0.827, 0.600, 1.00 },
         accentDim   = { 0.063, 0.725, 0.506, 0.22 },
@@ -973,7 +972,7 @@ loader:SetScript("OnEvent", function(_, event, arg1, arg2)
         end
 
         if AkameUI.db and AkameUI.db.general and AkameUI.db.general.welcomeMsg then
-            AkameUI:Print("v" .. AkameUI.Version .. " (EllesmereUI Full Suite 3.3.5a) activa. Usa |cff" .. AkameUI.Colors.accentHex .. "/eui|r, |cff" .. AkameUI.Colors.accentHex .. "/unlock|r, |cff" .. AkameUI.Colors.accentHex .. "/euiedit|r o |cff" .. AkameUI.Colors.accentHex .. "/kb|r.")
+            AkameUI:Print("v" .. AkameUI.Version .. " (Suite Completa 3.3.5a) activa. Usa |cff" .. AkameUI.Colors.accentHex .. "/aui|r, |cff" .. AkameUI.Colors.accentHex .. "/unlock|r, |cff" .. AkameUI.Colors.accentHex .. "/auiedit|r o |cff" .. AkameUI.Colors.accentHex .. "/kb|r.")
         end
 
         -- Abrir asistente rápido en la primera instalación si aún no se completó
@@ -1012,8 +1011,6 @@ end)
 
 SLASH_AKAMEUI1 = "/akameui"
 SLASH_AKAMEUI2 = "/aui"
-SLASH_AKAMEUI3 = "/eui"
-SLASH_AKAMEUI4 = "/ellesmere"
 SlashCmdList["AKAMEUI"] = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "reset" then
@@ -1043,7 +1040,7 @@ SlashCmdList["AKAMEUNLOCK"] = function()
     if AkameUI.ToggleEditMode then AkameUI:ToggleEditMode() end
 end
 
-SLASH_AKAMECLICKEDIT1 = "/euiedit"
+SLASH_AKAMECLICKEDIT1 = "/auiedit"
 SlashCmdList["AKAMECLICKEDIT"] = function()
     if AkameUI.ToggleClickToEdit then AkameUI:ToggleClickToEdit() end
 end

@@ -52,10 +52,10 @@ local function BuildCatalogSchemas()
     return {
         general = {
             { type = "header", text = "APARIENCIA GLOBAL Y ESCALA" },
-            { type = "choices", label = "Tema de Color EllesmereUI", get = function() return db.general.theme end, set = function(v) db.general.theme = v; AkameUI:ApplyAll(); RenderPage() end,
+            { type = "choices", label = "Tema de Color AkameUI", get = function() return db.general.theme end, set = function(v) db.general.theme = v; AkameUI:ApplyAll(); RenderPage() end,
               options = {
                   { k = "crimson", l = "Akame Carmesi" },
-                  { k = "emerald", l = "Ellesmere" },
+                  { k = "emerald", l = "Esmeralda" },
                   { k = "cyan",    l = "Escarcha" },
                   { k = "gold",    l = "Luz Sagrada" },
                   { k = "custom",  l = "Color Propio" },
@@ -63,12 +63,12 @@ local function BuildCatalogSchemas()
             },
             { type = "color", label = "Color de Acento Personalizado (cuando eliges Color Propio)", color = db.general.customAccent, onChange = function() db.general.theme = "custom"; AkameUI:ApplyAll() end },
             { type = "choices", label = "Textura de Barras de Estado", get = function() return db.general.barTexture end, set = function(v) db.general.barTexture = v; AkameUI:ApplyAll() end,
-              options = { { k = "flat", l = "Plana (Ellesmere Flat)" }, { k = "gradient", l = "Degradado Suave" } }
+              options = { { k = "flat", l = "Plana (Akame Flat)" }, { k = "gradient", l = "Degradado Suave" } }
             },
             { type = "toggle", label = "Controlar Escala Global de Interfaz (Pixel Perfect)", get = function() return db.general.uiScaleEnabled end, set = function(v) db.general.uiScaleEnabled = v; AkameUI:ApplyGlobalScale() end },
             { type = "slider", label = "Escala Global UI", min = 0.65, max = 1.10, step = 0.01, get = function() return db.general.uiScale end, set = function(v) db.general.uiScale = v; AkameUI:ApplyGlobalScale() end },
             { type = "slider", label = "Escala de Fuentes", min = 0.80, max = 1.30, step = 0.05, get = function() return db.general.fontScale end, set = function(v) db.general.fontScale = v; AkameUI:ApplyAll() end },
-            { type = "header", text = "CAMARA Y ZOOM (ESTILO ELVUI / ELLESMEREUI)" },
+            { type = "header", text = "CAMARA Y ZOOM" },
             { type = "slider", label = "Distancia Maxima de Camara", min = 1.0, max = 3.4, step = 0.1, get = function() return tonumber(GetCVar("cameraDistanceMaxFactor")) or 1.9 end, set = function(v) SetCVar("cameraDistanceMaxFactor", string.format("%.1f", v)) end },
             { type = "slider", label = "Velocidad de Zoom de Camara", min = 5, max = 50, step = 1, get = function() return tonumber(GetCVar("cameraZoomSpeed")) or 20 end, set = function(v) SetCVar("cameraZoomSpeed", tostring(math.floor(v))) end },
             { type = "toggle", label = "Zoom en Minimapa con Rueda del Mouse", get = function() return db.minimap.wheelZoom ~= false end, set = function(v) db.minimap.wheelZoom = v; AkameUI:ApplyAll() end },
@@ -155,7 +155,7 @@ local function BuildCatalogSchemas()
             { type = "toggle", label = "Mostrar Barra Principal de Poder (Mana / Ira / Energia / Poder Runico)", get = function() return db.resourcebars.primaryEnabled end, set = function(v) db.resourcebars.primaryEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Mostrar Recursos de Clase (Combos / Runas DK / Paladin / Totems)", get = function() return db.resourcebars.classResourceEnabled end, set = function(v) db.resourcebars.classResourceEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Chispa de Regla de 5 Segundos de Regeneracion de Mana", get = function() return db.resourcebars.showFiveSecSpark end, set = function(v) db.resourcebars.showFiveSecSpark = v; AkameUI:ApplyAll() end },
-            { type = "toggle", label = "Lineas de Umbral 25% / 50% / 75% (Ellesmere Hash Lines)", get = function() return db.resourcebars.showTicks ~= false end, set = function(v) db.resourcebars.showTicks = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Lineas de Umbral 25% / 50% / 75% (Marcas de Poder)", get = function() return db.resourcebars.showTicks ~= false end, set = function(v) db.resourcebars.showTicks = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Sub-barra de Mana de Druida en Forma de Oso / Felino", get = function() return db.resourcebars.druidManaEnabled end, set = function(v) db.resourcebars.druidManaEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Barra de Golpe Blanco (Weapon Swing Timer)", get = function() return db.resourcebars.swingTimerEnabled end, set = function(v) db.resourcebars.swingTimerEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Mini-barra de Tiempo de Reutilizacion Global (GCD)", get = function() return db.resourcebars.gcdBarEnabled end, set = function(v) db.resourcebars.gcdBarEnabled = v; AkameUI:ApplyAll() end },
@@ -276,7 +276,7 @@ local function BuildCatalogSchemas()
             { type = "toggle", label = "Estilizar Tooltips Obsidiana (Borde de calidad/clase + Barra HP)", get = function() return db.qol.skinTooltips end, set = function(v) db.qol.skinTooltips = v end },
             { type = "toggle", label = "Mostrar Item ID, Spell ID e iLvl en Tooltips", get = function() return db.qol.tooltipShowIDs end, set = function(v) db.qol.tooltipShowIDs = v end },
             { type = "toggle", label = "Anclar Tooltip al Cursor del Mouse", get = function() return db.qol.tooltipCursor end, set = function(v) db.qol.tooltipCursor = v end },
-            { type = "toggle", label = "Anillo Luminoso en el Cursor + Pulso de GCD (Ellesmere Cursor)", get = function() return db.qol.cursorRingEnabled end, set = function(v) db.qol.cursorRingEnabled = v; AkameUI:ApplyAll() end },
+            { type = "toggle", label = "Anillo Luminoso en el Cursor + Pulso de GCD", get = function() return db.qol.cursorRingEnabled end, set = function(v) db.qol.cursorRingEnabled = v; AkameUI:ApplyAll() end },
             { type = "toggle", label = "Atenuar Mapa Mundial al caminar y mostrar Coordenadas", get = function() return db.qol.mapFadeMoving end, set = function(v) db.qol.mapFadeMoving = v; db.qol.mapCoords = v end },
             { type = "header", text = "BLIZZARD SKINS+, QUICKDRAW, TIMER MAZMORRA Y SOCIAL" },
             { type = "toggle", label = "Blizzard Skins+ Completo (Libro Hechizos, Personaje, Talentos, Misiones, Social, ESC)", get = function() return db.extras.skinBlizzard end, set = function(v) db.extras.skinBlizzard = v; AkameUI:ApplyAll() end },

@@ -302,7 +302,7 @@ function AkameUI:ToggleEditMode()
 end
 
 -------------------------------------------------------------------------------
--- Click-to-Edit Anything (/euiedit)
+-- Click-to-Edit Anything (/auiedit)
 -------------------------------------------------------------------------------
 function AkameUI:ToggleClickToEdit()
     if InCombatLockdown() then
@@ -321,7 +321,7 @@ function AkameUI:ToggleClickToEdit()
         local fs = clickBanner:CreateFontString(nil, "OVERLAY")
         self:SetFont(fs, 11, "OUTLINE", true)
         fs:SetPoint("CENTER", 0, 0)
-        fs:SetText("|cff22c55eEDITAR AL CLIC (/euiedit)|r — Haz clic en cualquier elemento verde (Clic aqui para salir)")
+        fs:SetText("|cff22c55eEDITAR AL CLIC (/auiedit)|r — Haz clic en cualquier elemento verde (Clic aqui para salir)")
         clickBanner:SetScript("OnClick", function() AkameUI:ToggleClickToEdit() end)
     end
 
