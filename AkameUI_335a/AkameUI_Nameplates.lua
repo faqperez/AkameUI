@@ -118,14 +118,15 @@ local function ScanUnitQuestTooltip(unit)
 
     if not questScanTip then
         questScanTip = CreateFrame("GameTooltip", "AkameUI_NPQuestScanTip", UIParent, "GameTooltipTemplate")
-        questScanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
     end
+    questScanTip:SetOwner(UIParent, "ANCHOR_NONE")
     questScanTip:ClearLines()
     questScanTip:SetUnit(unit)
 
     local currentQuest = nil
     local best = nil
     local nLines = questScanTip:NumLines() or 0
+    if nLines < 2 then return end
     for i = 2, nLines do
         local fs = _G["AkameUI_NPQuestScanTipTextLeft" .. i]
         local raw = fs and fs:GetText()
@@ -167,14 +168,18 @@ local function ScanUnitQuestTooltip(unit)
             end
         end
     end
-    questMobTooltipCache[uName] = best or false
+    if best then
+        questMobTooltipCache[uName] = best
+    else
+        questMobTooltipCache[uName] = nil
+    end
 end
 
 local function GetQuestInfoForMob(rawName)
     if not rawName or rawName == "" then return nil end
     local cached = questMobTooltipCache[rawName]
-    if cached ~= nil then
-        return cached or nil
+    if type(cached) == "table" and cached.rem and cached.rem > 0 then
+        return cached
     end
     local norm = NormalizeMobKey(rawName)
     if questKillByNormName[norm] then
@@ -759,6 +764,10 @@ function NP:Init()
             return
         elseif event == "UPDATE_MOUSEOVER_UNIT" then
             ScanUnitQuestTooltip("mouseover")
+            local mName = UnitName("mouseover")
+            if mName and questMobTooltipCache[mName] then
+                NP:Apply()
+            end
             return
         elseif event == "PLAYER_TARGET_CHANGED" then
             ScanUnitQuestTooltip("target")
