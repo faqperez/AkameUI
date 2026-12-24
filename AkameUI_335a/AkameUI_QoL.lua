@@ -464,8 +464,15 @@ function QOL:Init()
     -- Coordenadas y Fade al caminar en el Mapa Mundial
     if WorldMapFrame then
         mapCoordFS = WorldMapFrame:CreateFontString(nil, "OVERLAY")
-        AkameUI:SetFont(mapCoordFS, 12, "OUTLINE", true)
-        mapCoordFS:SetPoint("BOTTOM", WorldMapFrame, "BOTTOM", 0, 10)
+        AkameUI:SetFont(mapCoordFS, 10, "OUTLINE", true)
+        mapCoordFS:SetTextColor(0.92, 0.78, 0.45)
+        local anchor = WorldMapFrame._akamePanelBg or WorldMapFrame
+        mapCoordFS:SetPoint("BOTTOM", anchor, "BOTTOM", 0, 7)
+        WorldMapFrame:HookScript("OnShow", function()
+            local a = WorldMapFrame._akamePanelBg or WorldMapFrame
+            mapCoordFS:ClearAllPoints()
+            mapCoordFS:SetPoint("BOTTOM", a, "BOTTOM", 0, 7)
+        end)
         WorldMapFrame:HookScript("OnUpdate", function(self)
             local db = AkameUI.db and AkameUI.db.qol
             if not db or not db.enabled then return end
@@ -476,7 +483,7 @@ function QOL:Init()
             if db.mapCoords and mapCoordFS then
                 local px, py = GetPlayerMapPosition("player")
                 if px and py and (px > 0 or py > 0) then
-                    mapCoordFS:SetText(string.format("Jugador: %.1f, %.1f", px * 100, py * 100))
+                    mapCoordFS:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
                 else
                     mapCoordFS:SetText("")
                 end
