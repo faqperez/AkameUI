@@ -8,7 +8,7 @@ local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 
-AkameUI.Version = "3.2.8"
+AkameUI.Version = "3.2.9"
 do
     local maj, min, pat = AkameUI.Version:match("(%d+)%.(%d+)%.?(%d*)")
     AkameUI.VersionNum = (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
@@ -327,11 +327,12 @@ AkameUI.Defaults = {
         drawerBtnSize       = 26,
     },
     worldmap = {
-        movable   = true,
-        wheelZoom = true,
-        scale     = 1.0,
-        miniScale = 0.85,
-        pos       = nil,
+        movable      = true,
+        wheelZoom    = true,
+        autoWindowed = true,
+        scale        = 1.0,
+        miniScale    = 0.90,
+        pos          = nil,
     },
     bags = {
         enabled           = true,

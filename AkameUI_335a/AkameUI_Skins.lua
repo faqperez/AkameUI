@@ -1452,18 +1452,19 @@ local function SkinCoreGamePanels()
 
         LayoutWorldMapChrome()
 
-        -- Mapa del Mundo movible + Zoom con rueda (AkameUI v3.2.8 - modo ventana seguro para 3.3.5a)
-        -- En pantalla completa Blizzard oculta UIParent; nunca tocamos UIPanelLayout,
-        -- BlackoutWorld, escala ni anclajes de WorldMapFrame fuera de modo ventana.
+        -- Mapa del Mundo movible + Zoom con rueda (AkameUI v3.2.9)
+        -- Usamos el modo ventana nativo de Blizzard (CVar miniWorldMap = "1") para que
+        -- al pulsar M nunca se oculte UIParent y el mapa sea movible + zoomeable directo.
         local function EnsureWorldMapDB()
             if not AkameUI.db then return nil end
             if type(AkameUI.db.worldmap) ~= "table" then
                 AkameUI.db.worldmap = {
-                    movable   = true,
-                    wheelZoom = true,
-                    scale     = 1.0,
-                    miniScale = 0.85,
-                    pos       = nil,
+                    movable      = true,
+                    wheelZoom    = true,
+                    autoWindowed = true,
+                    scale        = 1.0,
+                    miniScale    = 0.90,
+                    pos          = nil,
                 }
             end
             return AkameUI.db.worldmap
@@ -1471,6 +1472,24 @@ local function SkinCoreGamePanels()
 
         local function IsWorldMapMini()
             return (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
+        end
+
+        -- Feedback de zoom en vivo (ej. "Zoom: 95%") en la esquina inferior izquierda del mapa
+        local wmZoomLabel = wmBg:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(wmZoomLabel, 10, "OUTLINE", true)
+        wmZoomLabel:SetPoint("BOTTOMLEFT", wmBg, "BOTTOMLEFT", 10, 6)
+        wmZoomLabel:SetTextColor(0.92, 0.78, 0.45)
+
+        local function UpdateZoomLabel()
+            if IsWorldMapMini() then
+                local mdb = EnsureWorldMapDB()
+                local pct = math.floor(((tonumber(mdb and mdb.miniScale) or 0.90) * 100) + 0.5)
+                wmZoomLabel:SetText(string.format("Zoom: %d%%  (Arrastrar titulo · Rueda zoom)", pct))
+                wmZoomLabel:Show()
+            else
+                wmZoomLabel:SetText("Pantalla completa (clic '-' o 'R' para mover y zoom)")
+                wmZoomLabel:Show()
+            end
         end
 
         local inWmApply = false
@@ -1481,7 +1500,7 @@ local function SkinCoreGamePanels()
             inWmApply = true
 
             if IsWorldMapMini() then
-                local sc = tonumber(mdb.miniScale) or 0.85
+                local sc = tonumber(mdb.miniScale) or 0.90
                 if sc < 0.55 then sc = 0.55 elseif sc > 1.45 then sc = 1.45 end
                 WorldMapFrame:SetScale(sc)
                 WorldMapFrame:SetMovable(mdb.movable ~= false)
@@ -1499,22 +1518,46 @@ local function SkinCoreGamePanels()
             end
 
             LayoutWorldMapChrome()
+            UpdateZoomLabel()
             inWmApply = false
         end
         AkameUI.ApplyWorldMapTransform = ApplyWorldMapTransform
+
+        -- Al iniciar sesión, si autoWindowed está activo, activamos el modo ventana nativo de 3.3.5a
+        local wmInitFrame = CreateFrame("Frame")
+        wmInitFrame:RegisterEvent("PLAYER_LOGIN")
+        wmInitFrame:SetScript("OnEvent", function(self)
+            self:UnregisterAllEvents()
+            local mdb = EnsureWorldMapDB()
+            if mdb and mdb.autoWindowed ~= false and not InCombatLockdown() then
+                if GetCVar("miniWorldMap") ~= "1" then
+                    SetCVar("miniWorldMap", "1")
+                end
+                if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size ~= WORLDMAP_WINDOWED_SIZE and WorldMap_ToggleSizeDown then
+                    WorldMap_ToggleSizeDown()
+                end
+            end
+        end)
 
         function AkameUI:ResetWorldMap()
             local mdb = EnsureWorldMapDB()
             if not mdb then return end
             mdb.pos = nil
             mdb.scale = 1.0
-            mdb.miniScale = 0.85
-            if IsWorldMapMini() and not InCombatLockdown() then
-                WorldMapFrame:SetScale(0.85)
-                WorldMapFrame:ClearAllPoints()
-                WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            mdb.miniScale = 0.90
+            if not InCombatLockdown() then
+                SetCVar("miniWorldMap", "1")
+                if not IsWorldMapMini() and WorldMap_ToggleSizeDown then
+                    WorldMap_ToggleSizeDown()
+                end
+                if IsWorldMapMini() then
+                    WorldMapFrame:SetScale(0.90)
+                    WorldMapFrame:ClearAllPoints()
+                    WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+                end
             end
-            AkameUI:Print("Mapa del Mundo restablecido (centro y zoom por defecto).")
+            UpdateZoomLabel()
+            AkameUI:Print("Mapa del Mundo en modo ventana, centrado y con zoom 90%.")
         end
 
         local function SaveWorldMapPos()
@@ -1545,7 +1588,16 @@ local function SkinCoreGamePanels()
             SaveWorldMapPos()
         end
 
-        -- Habilitar arrastre solo en modo ventana (no interferimos con pantalla completa)
+        -- Barra superior dedicada para arrastrar cómodamente en modo ventana (debajo de R/+/X)
+        local wmDragBar = CreateFrame("Frame", "AkameUI_WorldMapDragBar", wmBg)
+        wmDragBar:SetPoint("TOPLEFT", wmBg, "TOPLEFT", 0, 0)
+        wmDragBar:SetPoint("TOPRIGHT", wmBg, "TOPRIGHT", -78, 0)
+        wmDragBar:SetHeight(28)
+        wmDragBar:EnableMouse(true)
+        wmDragBar:RegisterForDrag("LeftButton")
+        wmDragBar:SetScript("OnDragStart", StartWorldMapDrag)
+        wmDragBar:SetScript("OnDragStop", StopWorldMapDrag)
+
         WorldMapFrame:SetMovable(true)
         WorldMapFrame:SetClampedToScreen(true)
         WorldMapFrame:RegisterForDrag("LeftButton")
@@ -1571,15 +1623,16 @@ local function SkinCoreGamePanels()
                 return
             end
             if not IsWorldMapMini() then return end
-            local cur = tonumber(mdb.miniScale) or 0.85
+            local cur = tonumber(mdb.miniScale) or 0.90
             local nextScale = cur + (delta > 0 and 0.05 or -0.05)
             if nextScale < 0.55 then nextScale = 0.55 elseif nextScale > 1.45 then nextScale = 1.45 end
             nextScale = math.floor(nextScale * 100 + 0.5) / 100
             mdb.miniScale = nextScale
             WorldMapFrame:SetScale(nextScale)
+            UpdateZoomLabel()
         end
 
-        for _, wheelTarget in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton }) do
+        for _, wheelTarget in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton, wmDragBar }) do
             if wheelTarget and wheelTarget.EnableMouseWheel then
                 wheelTarget:EnableMouseWheel(true)
                 wheelTarget:HookScript("OnMouseWheel", HandleWorldMapWheel)
@@ -1589,6 +1642,7 @@ local function SkinCoreGamePanels()
         -- Botón compacto de Reset (R) junto a - / + / X
         local wmResetBtn = CreateFrame("Button", "AkameUI_WorldMapResetBtn", wmBg)
         wmResetBtn:SetSize(20, 20)
+        wmResetBtn:SetFrameLevel(wmDragBar:GetFrameLevel() + 5)
         AkameUI:CreateBackdrop(wmResetBtn, AkameUI.Colors.panelLight, AkameUI.Colors.border, 1)
         local wmResetTxt = wmResetBtn:CreateFontString(nil, "OVERLAY")
         AkameUI:SetFont(wmResetTxt, 11, "OUTLINE", true)
@@ -1601,11 +1655,10 @@ local function SkinCoreGamePanels()
         wmResetBtn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Mapa AkameUI|r")
-            GameTooltip:AddLine("Usa el boton '-' para modo ventana:", 0.85, 0.88, 0.94)
-            GameTooltip:AddLine("• Arrastra el titulo/mapa para mover.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("• Rueda del mouse: Zoom (+ / -).", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("• Arrastra la barra superior para mover.", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("• Rueda del mouse: Zoom (55% - 145%).", 0.88, 0.88, 0.92)
             GameTooltip:AddLine("• Shift + Rueda abajo: Subir a continente.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("Clic aqui: Restablecer posicion y zoom.", 0.95, 0.82, 0.45)
+            GameTooltip:AddLine("Clic aqui: Centrar, modo ventana y zoom 90%.", 0.95, 0.82, 0.45)
             GameTooltip:Show()
         end)
         wmResetBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1620,6 +1673,7 @@ local function SkinCoreGamePanels()
                 wmResetBtn:ClearAllPoints()
                 wmResetBtn:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
             end
+            UpdateZoomLabel()
         end
 
         -- Seguridad: nunca dejar UIParent oculto si se cierra el mapa
@@ -1629,9 +1683,24 @@ local function SkinCoreGamePanels()
             end
         end)
 
-        WorldMapFrame:HookScript("OnShow", ApplyWorldMapTransform)
+        WorldMapFrame:HookScript("OnShow", function()
+            local mdb = EnsureWorldMapDB()
+            if mdb and mdb.autoWindowed ~= false and not IsWorldMapMini() and not InCombatLockdown() then
+                SetCVar("miniWorldMap", "1")
+                if WorldMap_ToggleSizeDown then
+                    WorldMap_ToggleSizeDown()
+                    return
+                end
+            end
+            ApplyWorldMapTransform()
+        end)
         if WorldMap_ToggleSizeDown then hooksecurefunc("WorldMap_ToggleSizeDown", ApplyWorldMapTransform) end
-        if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
+        if WorldMap_ToggleSizeUp then
+            hooksecurefunc("WorldMap_ToggleSizeUp", function()
+                LayoutWorldMapChrome()
+                UpdateZoomLabel()
+            end)
+        end
         if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
     end
 
