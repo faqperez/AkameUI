@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: |cffdc2626Akame|r|cffffffffUI|r |cff9ca3afv3.2.13|r
+## Title: |cffdc2626Akame|r|cffffffffUI|r |cff9ca3afv3.2.14|r
 ## Notes: Suite Completa AkameUI (20 Modulos) para WotLK 3.3.5a por Akame Studio. Marcos propios, Barras, Placas con Corte de Cast, Cajon de Minimapa, Bolsas, Recursos, Skins+, Quickdraw, Timer y QoL. Comandos: /aui, /akameui, /unlock, /auiedit, /kb, /quickdraw.
 ## Author: Akame Studio (github.com/faqperez/AkameUI)
-## Version: 3.2.13
+## Version: 3.2.14
 ## SavedVariables: AkameUIDB
 
 AkameUI_Core.lua
