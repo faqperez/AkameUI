@@ -467,11 +467,11 @@ function QOL:Init()
         AkameUI:SetFont(mapCoordFS, 10, "OUTLINE", true)
         mapCoordFS:SetTextColor(0.92, 0.78, 0.45)
         local anchor = WorldMapFrame._akamePanelBg or WorldMapFrame
-        mapCoordFS:SetPoint("BOTTOM", anchor, "BOTTOM", 0, 7)
+        mapCoordFS:SetPoint("TOPLEFT", anchor, "TOPLEFT", 10, -7)
         WorldMapFrame:HookScript("OnShow", function()
             local a = WorldMapFrame._akamePanelBg or WorldMapFrame
             mapCoordFS:ClearAllPoints()
-            mapCoordFS:SetPoint("BOTTOM", a, "BOTTOM", 0, 7)
+            mapCoordFS:SetPoint("TOPLEFT", a, "TOPLEFT", 10, -7)
         end)
         WorldMapFrame:HookScript("OnUpdate", function(self)
             local db = AkameUI.db and AkameUI.db.qol

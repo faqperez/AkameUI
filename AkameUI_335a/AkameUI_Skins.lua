@@ -1485,10 +1485,7 @@ local function SkinCoreGamePanels()
                 end
                 if WorldMapBlobFrame then
                     WorldMapBlobFrame:SetAlpha(1)
-                    if WorldMapBlobFrame.Hide and WorldMapBlobFrame.Show then
-                        WorldMapBlobFrame:Hide()
-                        WorldMapBlobFrame:Show()
-                    end
+                    if WorldMapBlobFrame.Show then WorldMapBlobFrame:Show() end
                 end
                 if WorldMapFrame_UpdateQuests then WorldMapFrame_UpdateQuests() end
                 if WorldMapFrame_DisplayQuests then WorldMapFrame_DisplayQuests() end
@@ -1534,12 +1531,13 @@ local function SkinCoreGamePanels()
         wmDragBar:RegisterForDrag("LeftButton")
         wmDragBar:Hide()
 
+        -- Tooltip claro del drag bar
         wmDragBar:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Mapa AkameUI|r")
             GameTooltip:AddLine("Arrastra aqui para mover el mapa.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("Rueda arriba: acercar a la zona bajo el cursor.", 0.88, 0.88, 0.92)
             GameTooltip:AddLine("Rueda abajo: alejar (zona -> continente -> mundo).", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Rueda arriba: entrar a la zona bajo el cursor (desde continente).", 0.88, 0.88, 0.92)
             GameTooltip:AddLine("Comando /mapreset: centrar mapa.", 0.95, 0.82, 0.45)
             GameTooltip:Show()
         end)
@@ -1559,7 +1557,13 @@ local function SkinCoreGamePanels()
 
         wmDragBar:SetScript("OnDragStart", function()
             if not IsWorldMapMini() or InCombatLockdown() then return end
-            if WorldMapBlobFrame then pcall(function() WorldMapBlobFrame:SetAlpha(0) end) end
+            -- En 3.3.5a SetAlpha(0) NO oculta el poligono C++ WorldMapBlobFrame; hay que usar Hide()
+            if WorldMapBlobFrame then
+                pcall(function()
+                    if WorldMapBlobFrame.DrawNone then WorldMapBlobFrame:DrawNone() end
+                    WorldMapBlobFrame:Hide()
+                end)
+            end
             pcall(function()
                 WorldMapFrame:SetMovable(true)
                 WorldMapFrame:SetClampedToScreen(true)
@@ -1584,7 +1588,7 @@ local function SkinCoreGamePanels()
                     end
                 end
             end)
-            ScheduleBlobRedraw(0.05)
+            ScheduleBlobRedraw(0.03)
         end)
 
         -- Zoom REAL de mapa con la rueda (zonas <-> continentes <-> mundo), sin achicar la ventana

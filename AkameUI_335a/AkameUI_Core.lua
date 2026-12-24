@@ -8,7 +8,7 @@ local ADDON_NAME = "AkameUI"
 local AkameUI = {}
 _G[ADDON_NAME] = AkameUI
 
-AkameUI.Version = "3.2.12"
+AkameUI.Version = "3.2.13"
 do
     local maj, min, pat = AkameUI.Version:match("(%d+)%.(%d+)%.?(%d*)")
     AkameUI.VersionNum = (tonumber(maj) or 0) * 10000 + (tonumber(min) or 0) * 100 + (tonumber(pat) or 0)
