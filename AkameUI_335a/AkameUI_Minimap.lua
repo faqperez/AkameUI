@@ -332,12 +332,15 @@ function MM:Init()
     end)
     drawerBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Zoom con rueda + menú de rastreo con clic derecho
-    Minimap:EnableMouseWheel(db.wheelZoom ~= false)
-    Minimap:SetScript("OnMouseWheel", function(_, delta)
+    -- Zoom con rueda (en el minimapa y en el borde del contenedor) + menú de rastreo con clic derecho
+    local function HandleMinimapWheel(_, delta)
         if AkameUI.db and AkameUI.db.minimap and AkameUI.db.minimap.wheelZoom == false then return end
         if delta > 0 then Minimap_ZoomIn() else Minimap_ZoomOut() end
-    end)
+    end
+    Minimap:EnableMouseWheel(db.wheelZoom ~= false)
+    Minimap:SetScript("OnMouseWheel", HandleMinimapWheel)
+    holder:EnableMouseWheel(db.wheelZoom ~= false)
+    holder:SetScript("OnMouseWheel", HandleMinimapWheel)
     Minimap:HookScript("OnMouseUp", function(_, button)
         if button == "RightButton" and MiniMapTrackingDropDown then
             ToggleDropDownMenu(1, nil, MiniMapTrackingDropDown, "cursor", 0, 0)

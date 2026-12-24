@@ -1451,10 +1451,215 @@ local function SkinCoreGamePanels()
         end
 
         LayoutWorldMapChrome()
-        WorldMapFrame:HookScript("OnShow", LayoutWorldMapChrome)
-        if WorldMap_ToggleSizeDown then hooksecurefunc("WorldMap_ToggleSizeDown", LayoutWorldMapChrome) end
-        if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
-        if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
+
+        -- Mapa del Mundo movible + Zoom con rueda del mouse + Reset (AkameUI v3.2.7)
+        local function EnsureWorldMapDB()
+            if not AkameUI.db then return nil end
+            if type(AkameUI.db.worldmap) ~= "table" then
+                AkameUI.db.worldmap = {
+                    movable   = true,
+                    wheelZoom = true,
+                    scale     = 1.0,
+                    miniScale = 0.85,
+                    pos       = nil,
+                }
+            end
+            return AkameUI.db.worldmap
+        end
+
+        local function IsWorldMapMini()
+            return (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
+        end
+
+        -- Evitar que Blizzard recentre y bloquee WorldMapFrame al abrirlo
+        if UIPanelWindows and UIPanelWindows["WorldMapFrame"] then
+            WorldMapFrame:SetAttribute("UIPanelLayout-enabled", false)
+        end
+        if UISpecialFrames then
+            local found = false
+            for _, fn in ipairs(UISpecialFrames) do
+                if fn == "WorldMapFrame" then found = true break end
+            end
+            if not found then table.insert(UISpecialFrames, "WorldMapFrame") end
+        end
+
+        -- Ocultar el fondo negro completo cuando el mapa es movible para no tapar el juego
+        local function UpdateWorldMapBlackout()
+            local mdb = EnsureWorldMapDB()
+            local hideBlackout = (mdb and mdb.movable ~= false) or IsWorldMapMini()
+            if BlackoutWorld then
+                if hideBlackout then
+                    BlackoutWorld:SetAlpha(0)
+                    BlackoutWorld:Hide()
+                else
+                    BlackoutWorld:SetAlpha(1)
+                end
+            end
+        end
+
+        local inWmApply = false
+        local function ApplyWorldMapTransform()
+            if inWmApply or InCombatLockdown() then return end
+            local mdb = EnsureWorldMapDB()
+            if not mdb then return end
+            inWmApply = true
+
+            local isMini = IsWorldMapMini()
+            local sc = isMini and (tonumber(mdb.miniScale) or 0.85) or (tonumber(mdb.scale) or 1.0)
+            if sc < 0.55 then sc = 0.55 elseif sc > 1.45 then sc = 1.45 end
+            WorldMapFrame:SetScale(sc)
+
+            WorldMapFrame:SetMovable(mdb.movable ~= false)
+            WorldMapFrame:SetClampedToScreen(true)
+            if mdb.movable ~= false then
+                WorldMapFrame:SetUserPlaced(true)
+            end
+
+            if mdb.pos and type(mdb.pos) == "table" and mdb.pos.point and mdb.movable ~= false then
+                WorldMapFrame:ClearAllPoints()
+                WorldMapFrame:SetPoint(
+                    mdb.pos.point,
+                    UIParent,
+                    mdb.pos.relPoint or mdb.pos.point,
+                    tonumber(mdb.pos.x) or 0,
+                    tonumber(mdb.pos.y) or 0
+                )
+            elseif not mdb.pos then
+                WorldMapFrame:ClearAllPoints()
+                WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            end
+
+            UpdateWorldMapBlackout()
+            LayoutWorldMapChrome()
+            inWmApply = false
+        end
+        AkameUI.ApplyWorldMapTransform = ApplyWorldMapTransform
+
+        function AkameUI:ResetWorldMap()
+            local mdb = EnsureWorldMapDB()
+            if not mdb then return end
+            mdb.pos = nil
+            mdb.scale = 1.0
+            mdb.miniScale = 0.85
+            ApplyWorldMapTransform()
+            AkameUI:Print("Mapa del Mundo restablecido (centro y zoom por defecto).")
+        end
+
+        local function SaveWorldMapPos()
+            local mdb = EnsureWorldMapDB()
+            if not mdb or mdb.movable == false then return end
+            local point, _, relPoint, x, y = WorldMapFrame:GetPoint(1)
+            if point then
+                mdb.pos = {
+                    point = point,
+                    relPoint = relPoint or point,
+                    x = math.floor((x or 0) + 0.5),
+                    y = math.floor((y or 0) + 0.5),
+                }
+            end
+        end
+
+        local function StartWorldMapDrag()
+            local mdb = EnsureWorldMapDB()
+            if not mdb or mdb.movable == false or InCombatLockdown() then return end
+            WorldMapFrame:SetMovable(true)
+            WorldMapFrame:SetClampedToScreen(true)
+            WorldMapFrame:StartMoving()
+        end
+
+        local function StopWorldMapDrag()
+            WorldMapFrame:StopMovingOrSizing()
+            SaveWorldMapPos()
+        end
+
+        -- Habilitar arrastre en el marco exterior, barra de fondo y barra de título
+        WorldMapFrame:SetMovable(true)
+        WorldMapFrame:SetClampedToScreen(true)
+        WorldMapFrame:EnableMouse(true)
+        WorldMapFrame:RegisterForDrag("LeftButton")
+        WorldMapFrame:SetScript("OnDragStart", StartWorldMapDrag)
+        WorldMapFrame:SetScript("OnDragStop", StopWorldMapDrag)
+
+        wmBg:EnableMouse(true)
+        wmBg:RegisterForDrag("LeftButton")
+        wmBg:SetScript("OnDragStart", StartWorldMapDrag)
+        wmBg:SetScript("OnDragStop", StopWorldMapDrag)
+
+        if WorldMapTitleButton then
+            WorldMapTitleButton:RegisterForDrag("LeftButton")
+            WorldMapTitleButton:SetScript("OnDragStart", StartWorldMapDrag)
+            WorldMapTitleButton:SetScript("OnDragStop", StopWorldMapDrag)
+        end
+
+        -- Zoom con rueda del mouse (Rueda = escala suave, Shift+Rueda abajo = subir a continente/mundo)
+        local function HandleWorldMapWheel(_, delta)
+            local mdb = EnsureWorldMapDB()
+            if not mdb or mdb.wheelZoom == false or InCombatLockdown() then return end
+            if IsShiftKeyDown() and delta < 0 then
+                if WorldMapZoomOutButton and WorldMapZoomOutButton:IsEnabled() then
+                    WorldMapZoomOutButton:Click()
+                elseif ZoomOut then
+                    ZoomOut()
+                end
+                return
+            end
+            local isMini = IsWorldMapMini()
+            local cur = isMini and (tonumber(mdb.miniScale) or 0.85) or (tonumber(mdb.scale) or 1.0)
+            local nextScale = cur + (delta > 0 and 0.05 or -0.05)
+            if nextScale < 0.55 then nextScale = 0.55 elseif nextScale > 1.45 then nextScale = 1.45 end
+            nextScale = math.floor(nextScale * 100 + 0.5) / 100
+            if isMini then mdb.miniScale = nextScale else mdb.scale = nextScale end
+            WorldMapFrame:SetScale(nextScale)
+            UpdateWorldMapBlackout()
+        end
+
+        for _, wheelTarget in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton, wmBg }) do
+            if wheelTarget and wheelTarget.EnableMouseWheel then
+                wheelTarget:EnableMouseWheel(true)
+                wheelTarget:HookScript("OnMouseWheel", HandleWorldMapWheel)
+            end
+        end
+
+        -- Botón compacto de Reset (↺) junto a - / + / X
+        local wmResetBtn = CreateFrame("Button", "AkameUI_WorldMapResetBtn", wmBg)
+        wmResetBtn:SetSize(20, 20)
+        AkameUI:CreateBackdrop(wmResetBtn, AkameUI.Colors.panelLight, AkameUI.Colors.border, 1)
+        local wmResetTxt = wmResetBtn:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(wmResetTxt, 11, "OUTLINE", true)
+        wmResetTxt:SetPoint("CENTER", 0, 0)
+        wmResetTxt:SetText("R")
+        wmResetTxt:SetTextColor(0.92, 0.78, 0.45)
+        wmResetBtn:SetScript("OnClick", function()
+            AkameUI:ResetWorldMap()
+        end)
+        wmResetBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Mapa AkameUI|r")
+            GameTooltip:AddLine("Arrastra el borde o titulo para mover.", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Rueda del mouse: Zoom (+ / -).", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Shift + Rueda abajo: Subir a continente.", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Clic aqui: Restablecer posicion y zoom.", 0.95, 0.82, 0.45)
+            GameTooltip:Show()
+        end)
+        wmResetBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        local origLayout = LayoutWorldMapChrome
+        LayoutWorldMapChrome = function()
+            origLayout()
+            local anchor = (WorldMapFrameSizeDownButton and WorldMapFrameSizeDownButton:IsShown() and WorldMapFrameSizeDownButton)
+                or (WorldMapFrameSizeUpButton and WorldMapFrameSizeUpButton:IsShown() and WorldMapFrameSizeUpButton)
+                or WorldMapFrameCloseButton
+            if anchor then
+                wmResetBtn:ClearAllPoints()
+                wmResetBtn:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
+            end
+        end
+
+        ApplyWorldMapTransform()
+        WorldMapFrame:HookScript("OnShow", ApplyWorldMapTransform)
+        if WorldMap_ToggleSizeDown then hooksecurefunc("WorldMap_ToggleSizeDown", ApplyWorldMapTransform) end
+        if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", ApplyWorldMapTransform) end
+        if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", ApplyWorldMapTransform) end
     end
 
     -- PVPParentFrame / PVPFrame
