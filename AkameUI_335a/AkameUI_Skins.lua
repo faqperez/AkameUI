@@ -1455,6 +1455,180 @@ local function SkinCoreGamePanels()
         if WorldMap_ToggleSizeDown then hooksecurefunc("WorldMap_ToggleSizeDown", LayoutWorldMapChrome) end
         if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
         if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
+
+        -- Mapa del Mundo movible + Zoom con rueda (SOLO modo ventana '-', AkameUI v3.2.11)
+        -- Redibuja WorldMapBlobFrame (zona azul de misión) al soltar y al hacer zoom.
+        local function IsWorldMapMini()
+            return (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
+        end
+
+        local function GetWorldMapDB()
+            if not AkameUI.db then return nil end
+            if type(AkameUI.db.worldmap) ~= "table" then
+                AkameUI.db.worldmap = { scale = 0.90, pos = nil }
+            end
+            return AkameUI.db.worldmap
+        end
+
+        local function RedrawQuestBlobs()
+            if WorldMapBlobFrame then
+                pcall(function()
+                    WorldMapBlobFrame:SetAlpha(1)
+                    WorldMapBlobFrame:Hide()
+                    WorldMapBlobFrame:Show()
+                end)
+            end
+            if WorldMapFrame_UpdateQuests then pcall(WorldMapFrame_UpdateQuests) end
+            if WorldMapFrame_DisplayQuests then pcall(WorldMapFrame_DisplayQuests) end
+        end
+
+        local wmZoomText = wmBg:CreateFontString(nil, "OVERLAY")
+        AkameUI:SetFont(wmZoomText, 10, "OUTLINE", true)
+        wmZoomText:SetPoint("BOTTOMLEFT", wmBg, "BOTTOMLEFT", 8, 6)
+        wmZoomText:SetTextColor(0.92, 0.78, 0.45)
+
+        local function RefreshWmZoomText()
+            if IsWorldMapMini() then
+                local sc = math.floor(((WorldMapFrame:GetScale() or 1) * 100) + 0.5)
+                wmZoomText:SetText(string.format("Zoom %d%% · Arrastra arriba · Rueda zoom", sc))
+                wmZoomText:Show()
+            else
+                wmZoomText:Hide()
+            end
+        end
+
+        local function ApplyMiniMapSaved()
+            if not IsWorldMapMini() or InCombatLockdown() then
+                RefreshWmZoomText()
+                return
+            end
+            local mdb = GetWorldMapDB()
+            if not mdb then return end
+            local sc = tonumber(mdb.scale) or 0.90
+            if sc < 0.55 then sc = 0.55 elseif sc > 1.45 then sc = 1.45 end
+            pcall(function()
+                WorldMapFrame:SetMovable(true)
+                WorldMapFrame:SetClampedToScreen(true)
+                WorldMapFrame:SetScale(sc)
+                if mdb.pos and type(mdb.pos) == "table" and mdb.pos.point then
+                    WorldMapFrame:ClearAllPoints()
+                    WorldMapFrame:SetPoint(
+                        mdb.pos.point,
+                        UIParent,
+                        mdb.pos.relPoint or mdb.pos.point,
+                        tonumber(mdb.pos.x) or 0,
+                        tonumber(mdb.pos.y) or 0
+                    )
+                end
+            end)
+            RedrawQuestBlobs()
+            RefreshWmZoomText()
+        end
+
+        local wmDragBar = CreateFrame("Frame", "AkameUI_WmDragBar", WorldMapFrame)
+        wmDragBar:SetHeight(24)
+        wmDragBar:EnableMouse(true)
+        wmDragBar:RegisterForDrag("LeftButton")
+        wmDragBar:Hide()
+
+        local function SyncWmDragBar()
+            if IsWorldMapMini() then
+                wmDragBar:ClearAllPoints()
+                wmDragBar:SetPoint("TOPLEFT", wmBg, "TOPLEFT", 4, -2)
+                wmDragBar:SetPoint("TOPRIGHT", wmBg, "TOPRIGHT", -56, -2)
+                wmDragBar:SetFrameLevel(math.max(1, (WorldMapFrame:GetFrameLevel() or 1) + 4))
+                wmDragBar:Show()
+            else
+                wmDragBar:Hide()
+            end
+            RefreshWmZoomText()
+        end
+
+        wmDragBar:SetScript("OnDragStart", function()
+            if not IsWorldMapMini() or InCombatLockdown() then return end
+            if WorldMapBlobFrame then pcall(function() WorldMapBlobFrame:SetAlpha(0) end) end
+            pcall(function()
+                WorldMapFrame:SetMovable(true)
+                WorldMapFrame:SetClampedToScreen(true)
+                WorldMapFrame:StartMoving()
+            end)
+        end)
+
+        wmDragBar:SetScript("OnDragStop", function()
+            pcall(function()
+                WorldMapFrame:StopMovingOrSizing()
+                WorldMapFrame:SetUserPlaced(true)
+                local mdb = GetWorldMapDB()
+                if mdb then
+                    local point, _, relPoint, x, y = WorldMapFrame:GetPoint(1)
+                    if point then
+                        mdb.pos = {
+                            point = point,
+                            relPoint = relPoint or point,
+                            x = math.floor((x or 0) + 0.5),
+                            y = math.floor((y or 0) + 0.5),
+                        }
+                    end
+                end
+            end)
+            RedrawQuestBlobs()
+        end)
+
+        local function OnWmWheel(_, delta)
+            if not IsWorldMapMini() or InCombatLockdown() then return end
+            local mdb = GetWorldMapDB()
+            local cur = (mdb and tonumber(mdb.scale)) or WorldMapFrame:GetScale() or 0.90
+            local nxt = cur + (delta > 0 and 0.05 or -0.05)
+            if nxt < 0.55 then nxt = 0.55 elseif nxt > 1.45 then nxt = 1.45 end
+            nxt = math.floor(nxt * 100 + 0.5) / 100
+            if mdb then mdb.scale = nxt end
+            pcall(function() WorldMapFrame:SetScale(nxt) end)
+            RedrawQuestBlobs()
+            RefreshWmZoomText()
+        end
+
+        for _, t in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton, wmDragBar }) do
+            if t and t.EnableMouseWheel then
+                t:EnableMouseWheel(true)
+                t:HookScript("OnMouseWheel", OnWmWheel)
+            end
+        end
+
+        SLASH_AKAMEMAPRESET1 = "/mapreset"
+        SlashCmdList["AKAMEMAPRESET"] = function()
+            local mdb = GetWorldMapDB()
+            if mdb then
+                mdb.pos = nil
+                mdb.scale = 0.90
+            end
+            if IsWorldMapMini() and not InCombatLockdown() then
+                pcall(function()
+                    WorldMapFrame:SetScale(0.90)
+                    WorldMapFrame:ClearAllPoints()
+                    WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+                end)
+                RedrawQuestBlobs()
+                RefreshWmZoomText()
+            end
+            AkameUI:Print("Posicion y zoom del Mapa del Mundo restablecidos.")
+        end
+
+        SyncWmDragBar()
+        WorldMapFrame:HookScript("OnShow", function()
+            SyncWmDragBar()
+            if IsWorldMapMini() then ApplyMiniMapSaved() end
+        end)
+        if WorldMap_ToggleSizeDown then
+            hooksecurefunc("WorldMap_ToggleSizeDown", function()
+                SyncWmDragBar()
+                ApplyMiniMapSaved()
+            end)
+        end
+        if WorldMap_ToggleSizeUp then
+            hooksecurefunc("WorldMap_ToggleSizeUp", function()
+                SyncWmDragBar()
+            end)
+        end
     end
 
     -- PVPParentFrame / PVPFrame
