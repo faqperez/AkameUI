@@ -1456,7 +1456,10 @@ local function SkinCoreGamePanels()
         if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
         if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
 
-        -- Mapa del Mundo movible + Zoom REAL interno 1x-3x (AkameUI v3.2.16)
+        -- Mapa del Mundo movible en modo ventana (AkameUI v3.2.17 - 100% nativo y estable)
+        -- SIN ScrollFrame ni reparenting (en 3.3.5a desalinea pines, flecha, clics y zonas azules).
+        -- Arrastrar barra superior mueve el mapa, oculta el area azul mientras se mueve y la
+        -- redibuja al soltar. La rueda navega Zona <-> Continente <-> Mundo de forma nativa.
         local function IsWorldMapMini()
             return (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
         end
@@ -1469,53 +1472,11 @@ local function SkinCoreGamePanels()
             return AkameUI.db.worldmap
         end
 
-        local wmZoom = 1.0
-        local wmPanX, wmPanY = 0, 0
-        local wmBaseScale = nil
-        local wmOrigParent = nil
-        local wmOrigPoint = nil
-        local wmSavedChildren = {}
-        local wmSavedFooter = {}
-        local wmScroll = CreateFrame("ScrollFrame", "AkameUI_WmZoomScroll", WorldMapFrame)
-        wmScroll:EnableMouse(true)
-        wmScroll:EnableMouseWheel(true)
-        wmScroll:Hide()
-
-        -- Overlay de paneo interno: intercepta clic/arrastre sobre el mapa cuando zoom > 1x
-        -- para que NUNCA mueva la camara 3D del juego.
-        local wmPanOverlay = CreateFrame("Frame", "AkameUI_WmPanOverlay", wmScroll)
-        wmPanOverlay:SetAllPoints(wmScroll)
-        wmPanOverlay:EnableMouse(true)
-        wmPanOverlay:EnableMouseWheel(true)
-        wmPanOverlay:RegisterForDrag("LeftButton", "RightButton")
-        wmPanOverlay:Hide()
-
-        -- Etiqueta compacta en la barra superior (solo visible cuando zoom > 1x)
-        local wmZoomBadge = wmBg:CreateFontString(nil, "OVERLAY")
-        AkameUI:SetFont(wmZoomBadge, 10, "OUTLINE", true)
-        wmZoomBadge:SetPoint("TOPRIGHT", wmBg, "TOPRIGHT", -64, -7)
-        wmZoomBadge:SetTextColor(0.95, 0.80, 0.40)
-        wmZoomBadge:Hide()
-
-        local function HideQuestBlobs()
-            if WorldMapBlobFrame then
-                pcall(function()
-                    if WorldMapBlobFrame.DrawNone then WorldMapBlobFrame:DrawNone() end
-                    WorldMapBlobFrame:Hide()
-                end)
-            end
-        end
-
-        -- Timer corto (0.03s) para recalculo C++ de WorldMapBlobFrame tras mover/volver a 1x
         local blobTimer = CreateFrame("Frame")
         blobTimer:Hide()
         local blobWait = 0
         local function DoRedrawQuestBlobs()
             if not WorldMapFrame or not WorldMapFrame:IsShown() then return end
-            if wmZoom > 1.01 then
-                HideQuestBlobs()
-                return
-            end
             pcall(function()
                 local c, z = GetCurrentMapContinent(), GetCurrentMapZone()
                 if c and c >= 0 and SetMapZoom then
@@ -1537,164 +1498,8 @@ local function SkinCoreGamePanels()
             end
         end)
         local function ScheduleBlobRedraw(delay)
-            if wmZoom > 1.01 then
-                HideQuestBlobs()
-                return
-            end
             blobWait = delay or 0.03
             blobTimer:Show()
-        end
-
-        local function AnchorMiniFooter()
-            if WorldMapTrackQuest then
-                WorldMapTrackQuest:ClearAllPoints()
-                WorldMapTrackQuest:SetPoint("BOTTOMLEFT", wmBg, "BOTTOMLEFT", 8, 4)
-            end
-            if WorldMapQuestShowObjectives then
-                WorldMapQuestShowObjectives:ClearAllPoints()
-                WorldMapQuestShowObjectives:SetPoint("BOTTOMRIGHT", wmBg, "BOTTOMRIGHT", -232, 4)
-            end
-        end
-
-        local function ClampAndApplyZoom()
-            if not WorldMapDetailFrame or not wmScroll:IsShown() or not wmBaseScale then return end
-            local dw = WorldMapDetailFrame:GetWidth() or 1002
-            local dh = WorldMapDetailFrame:GetHeight() or 668
-            local vw = wmScroll:GetWidth() or (dw * wmBaseScale)
-            local vh = wmScroll:GetHeight() or (dh * wmBaseScale)
-
-            local effScale = wmBaseScale * wmZoom
-            WorldMapDetailFrame:SetScale(effScale)
-
-            -- Rango maximo de desplazamiento dentro del ScrollFrame
-            local maxScrollX = math.max(0, (dw * effScale - vw) / effScale)
-            local maxScrollY = math.max(0, (dh * effScale - vh) / effScale)
-            if wmPanX < 0 then wmPanX = 0 elseif wmPanX > maxScrollX then wmPanX = maxScrollX end
-            if wmPanY < 0 then wmPanY = 0 elseif wmPanY > maxScrollY then wmPanY = maxScrollY end
-
-            pcall(function()
-                wmScroll:SetHorizontalScroll(wmPanX)
-                wmScroll:SetVerticalScroll(wmPanY)
-            end)
-
-            -- Re-anclar wmBg y los checkboxes del pie al viewport fijo (NO al mapa agrandado!)
-            wmBg:ClearAllPoints()
-            wmBg:SetPoint("TOPLEFT", wmScroll, "TOPLEFT", -6, 30)
-            wmBg:SetPoint("BOTTOMRIGHT", wmScroll, "BOTTOMRIGHT", 6, -30)
-            AnchorMiniFooter()
-
-            if wmZoom > 1.01 then
-                HideQuestBlobs()
-                wmZoomBadge:SetText(string.format("%.2fx", wmZoom))
-                wmZoomBadge:Show()
-                wmPanOverlay:SetFrameLevel((wmScroll:GetFrameLevel() or 2) + 30)
-                wmPanOverlay:Show()
-            else
-                wmZoomBadge:Hide()
-                wmPanOverlay:Hide()
-            end
-        end
-
-        local wmAttached = false
-        local function AttachMiniZoom()
-            if wmAttached or not IsWorldMapMini() or not WorldMapDetailFrame or InCombatLockdown() then return end
-            pcall(function()
-                wmOrigParent = WorldMapDetailFrame:GetParent()
-                wmBaseScale = WorldMapDetailFrame:GetScale() or 0.62
-                local p, rel, rp, x, y = WorldMapDetailFrame:GetPoint(1)
-                wmOrigPoint = { p, rel, rp, x, y }
-
-                local dw = WorldMapDetailFrame:GetWidth() or 1002
-                local dh = WorldMapDetailFrame:GetHeight() or 668
-                local vw = dw * wmBaseScale
-                local vh = dh * wmBaseScale
-
-                wmScroll:ClearAllPoints()
-                wmScroll:SetPoint(p or "TOPLEFT", rel or WorldMapFrame, rp or "TOPLEFT", (x or 0) * wmBaseScale, (y or 0) * wmBaseScale)
-                wmScroll:SetSize(vw, vh)
-                wmScroll:SetFrameLevel(math.max(1, (WorldMapDetailFrame:GetFrameLevel() or 2) - 1))
-                wmScroll:Show()
-
-                WorldMapDetailFrame:SetParent(wmScroll)
-                wmScroll:SetScrollChild(WorldMapDetailFrame)
-                WorldMapDetailFrame:ClearAllPoints()
-                WorldMapDetailFrame:SetPoint("TOPLEFT", wmScroll, "TOPLEFT", 0, 0)
-
-                -- Meter pines, boton y flecha de jugador dentro de WorldMapDetailFrame
-                -- para que se escalen y recorten 1:1 dentro del ScrollFrame
-                wmSavedChildren = {}
-                for _, child in ipairs({ WorldMapButton, WorldMapPOIFrame, WorldMapPlayer, WorldMapPing }) do
-                    if child and child.GetParent and child:GetParent() ~= WorldMapDetailFrame then
-                        local cp, crel, crp, cx, cy = child:GetPoint(1)
-                        table.insert(wmSavedChildren, {
-                            frame = child,
-                            parent = child:GetParent(),
-                            point = { cp, crel, crp, cx, cy },
-                        })
-                        child:SetParent(WorldMapDetailFrame)
-                        if child == WorldMapButton or child == WorldMapPOIFrame then
-                            child:ClearAllPoints()
-                            child:SetAllPoints(WorldMapDetailFrame)
-                        end
-                    end
-                end
-
-                -- Guardar posicion original de los checkboxes del pie antes de anclarlos a wmBg
-                wmSavedFooter = {}
-                for _, cb in ipairs({ WorldMapTrackQuest, WorldMapQuestShowObjectives }) do
-                    if cb and cb.GetPoint then
-                        local fp, frel, frp, fx, fy = cb:GetPoint(1)
-                        table.insert(wmSavedFooter, {
-                            frame = cb,
-                            point = { fp, frel, frp, fx, fy },
-                        })
-                    end
-                end
-
-                wmAttached = true
-                wmZoom = 1.0
-                wmPanX, wmPanY = 0, 0
-                ClampAndApplyZoom()
-            end)
-        end
-
-        local function DetachMiniZoom()
-            if not wmAttached or not WorldMapDetailFrame or InCombatLockdown() then return end
-            pcall(function()
-                wmZoom = 1.0
-                wmPanX, wmPanY = 0, 0
-                wmZoomBadge:Hide()
-                wmPanOverlay:Hide()
-
-                for _, rec in ipairs(wmSavedChildren) do
-                    if rec.frame and rec.parent then
-                        rec.frame:SetParent(rec.parent)
-                        if rec.point and rec.point[1] then
-                            rec.frame:ClearAllPoints()
-                            rec.frame:SetPoint(rec.point[1], rec.point[2], rec.point[3], rec.point[4] or 0, rec.point[5] or 0)
-                        end
-                    end
-                end
-                wmSavedChildren = {}
-
-                for _, rec in ipairs(wmSavedFooter) do
-                    if rec.frame and rec.point and rec.point[1] then
-                        rec.frame:ClearAllPoints()
-                        rec.frame:SetPoint(rec.point[1], rec.point[2], rec.point[3], rec.point[4] or 0, rec.point[5] or 0)
-                    end
-                end
-                wmSavedFooter = {}
-
-                wmScroll:SetScrollChild(nil)
-                wmScroll:Hide()
-                WorldMapDetailFrame:SetParent(wmOrigParent or WorldMapFrame)
-                if wmBaseScale then WorldMapDetailFrame:SetScale(wmBaseScale) end
-                if wmOrigPoint and wmOrigPoint[1] then
-                    WorldMapDetailFrame:ClearAllPoints()
-                    WorldMapDetailFrame:SetPoint(wmOrigPoint[1], wmOrigPoint[2], wmOrigPoint[3], wmOrigPoint[4] or 0, wmOrigPoint[5] or 0)
-                end
-                wmAttached = false
-            end)
         end
 
         local function ApplyMiniMapSaved()
@@ -1715,11 +1520,9 @@ local function SkinCoreGamePanels()
                     )
                 end
             end)
-            AttachMiniZoom()
-            ScheduleBlobRedraw(0.05)
+            ScheduleBlobRedraw(0.04)
         end
 
-        -- Barra superior para mover la ventana
         local wmDragBar = CreateFrame("Frame", "AkameUI_WmDragBar", WorldMapFrame)
         wmDragBar:SetHeight(24)
         wmDragBar:EnableMouse(true)
@@ -1729,10 +1532,10 @@ local function SkinCoreGamePanels()
         wmDragBar:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("|cff" .. AkameUI.Colors.accentHex .. "Mapa AkameUI|r")
-            GameTooltip:AddLine("Arrastra aqui para mover la ventana.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("Rueda sobre el mapa: Zoom real 1x - 3x.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("Con zoom > 1x: arrastrar el mapa mueve la vista.", 0.88, 0.88, 0.92)
-            GameTooltip:AddLine("Comando /mapreset: centrar y volver a 1x.", 0.95, 0.82, 0.45)
+            GameTooltip:AddLine("Arrastra aqui para mover el mapa.", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Rueda abajo: alejar (zona -> continente -> mundo).", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Rueda arriba: entrar a la zona bajo el cursor.", 0.88, 0.88, 0.92)
+            GameTooltip:AddLine("Comando /mapreset: centrar mapa.", 0.95, 0.82, 0.45)
             GameTooltip:Show()
         end)
         wmDragBar:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1742,7 +1545,7 @@ local function SkinCoreGamePanels()
                 wmDragBar:ClearAllPoints()
                 wmDragBar:SetPoint("TOPLEFT", wmBg, "TOPLEFT", 4, -2)
                 wmDragBar:SetPoint("TOPRIGHT", wmBg, "TOPRIGHT", -56, -2)
-                wmDragBar:SetFrameLevel(math.max(1, (WorldMapFrame:GetFrameLevel() or 1) + 40))
+                wmDragBar:SetFrameLevel(math.max(1, (WorldMapFrame:GetFrameLevel() or 1) + 4))
                 wmDragBar:Show()
             else
                 wmDragBar:Hide()
@@ -1751,7 +1554,12 @@ local function SkinCoreGamePanels()
 
         wmDragBar:SetScript("OnDragStart", function()
             if not IsWorldMapMini() or InCombatLockdown() then return end
-            HideQuestBlobs()
+            if WorldMapBlobFrame then
+                pcall(function()
+                    if WorldMapBlobFrame.DrawNone then WorldMapBlobFrame:DrawNone() end
+                    WorldMapBlobFrame:Hide()
+                end)
+            end
             pcall(function()
                 WorldMapFrame:SetMovable(true)
                 WorldMapFrame:SetClampedToScreen(true)
@@ -1779,81 +1587,37 @@ local function SkinCoreGamePanels()
             ScheduleBlobRedraw(0.03)
         end)
 
-        -- Paneo interno via wmPanOverlay (captura 100% del mouse cuando zoom > 1x; cero movimiento de camara)
-        local panning = false
-        local panStartX, panStartY, panOriginX, panOriginY = 0, 0, 0, 0
-        local panFrame = CreateFrame("Frame")
-        panFrame:Hide()
-        panFrame:SetScript("OnUpdate", function()
-            if not panning or not wmAttached or not wmBaseScale then
-                panFrame:Hide()
-                return
-            end
-            local cx, cy = GetCursorPosition()
-            local uiScale = wmScroll:GetEffectiveScale() or 1
-            local effScale = wmBaseScale * wmZoom
-            local dx = (cx - panStartX) / uiScale
-            local dy = (cy - panStartY) / uiScale
-            wmPanX = panOriginX - (dx / effScale)
-            wmPanY = panOriginY + (dy / effScale)
-            ClampAndApplyZoom()
-        end)
-
-        wmPanOverlay:SetScript("OnMouseDown", function()
-            if not wmAttached or wmZoom <= 1.01 then return end
-            panning = true
-            panStartX, panStartY = GetCursorPosition()
-            panOriginX, panOriginY = wmPanX, wmPanY
-            panFrame:Show()
-        end)
-        wmPanOverlay:SetScript("OnMouseUp", function()
-            panning = false
-            panFrame:Hide()
-        end)
-        wmPanOverlay:SetScript("OnDragStop", function()
-            panning = false
-            panFrame:Hide()
-        end)
-
-        -- Zoom REAL 1x - 3x con rueda hacia el cursor (sin cambiar el tamano de la tarjeta!)
+        -- Navegacion nativa segura con rueda (sin romper pines ni clics)
         local function OnWmWheel(_, delta)
-            if not IsWorldMapMini() or InCombatLockdown() then return end
-            if not wmAttached then AttachMiniZoom() end
-            if not wmAttached or not wmBaseScale then return end
-
-            local oldZoom = wmZoom
-            local nxt = oldZoom + (delta > 0 and 0.25 or -0.25)
-            if nxt < 1.0 then nxt = 1.0 elseif nxt > 3.0 then nxt = 3.0 end
-            if nxt == oldZoom then return end
-
-            -- Mantener el punto bajo el cursor fijo al hacer zoom
-            local cx, cy = GetCursorPosition()
-            local sc = wmScroll:GetEffectiveScale() or 1
-            local left, top = wmScroll:GetLeft() or 0, wmScroll:GetTop() or 0
-            local vw, vh = wmScroll:GetWidth() or 600, wmScroll:GetHeight() or 400
-            local fx = math.max(0, math.min(1, ((cx / sc) - left) / vw))
-            local fy = math.max(0, math.min(1, (top - (cy / sc)) / vh))
-
-            local oldEff = wmBaseScale * oldZoom
-            local worldX = wmPanX + (fx * vw) / oldEff
-            local worldY = wmPanY + (fy * vh) / oldEff
-
-            wmZoom = nxt
-            local newEff = wmBaseScale * wmZoom
-            if wmZoom <= 1.01 then
-                wmZoom = 1.0
-                wmPanX, wmPanY = 0, 0
-                ClampAndApplyZoom()
-                ScheduleBlobRedraw(0.03)
-            else
-                wmPanX = worldX - (fx * vw) / newEff
-                wmPanY = worldY - (fy * vh) / newEff
-                ClampAndApplyZoom()
-            end
+            if InCombatLockdown() then return end
+            pcall(function()
+                if delta < 0 then
+                    if WorldMapZoomOutButton and WorldMapZoomOutButton:IsEnabled() then
+                        WorldMapZoomOutButton:Click()
+                    elseif ZoomOut then
+                        ZoomOut()
+                    end
+                else
+                    local z = GetCurrentMapZone and GetCurrentMapZone() or 0
+                    if z == 0 and WorldMapButton and ProcessMapClick then
+                        local cx, cy = GetCursorPosition()
+                        local sc = WorldMapButton:GetEffectiveScale() or 1
+                        local left, bottom = WorldMapButton:GetLeft(), WorldMapButton:GetBottom()
+                        local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+                        if left and bottom and w and h and w > 0 and h > 0 then
+                            local mx = (cx / sc - left) / w
+                            local my = 1 - ((cy / sc - bottom) / h)
+                            if mx >= 0 and mx <= 1 and my >= 0 and my <= 1 then
+                                ProcessMapClick(mx, my)
+                            end
+                        end
+                    end
+                end
+                ScheduleBlobRedraw(0.04)
+            end)
         end
 
-        wmPanOverlay:SetScript("OnMouseWheel", OnWmWheel)
-        for _, t in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton, wmScroll, wmDragBar }) do
+        for _, t in ipairs({ WorldMapFrame, WorldMapDetailFrame, WorldMapButton, wmDragBar }) do
             if t and t.EnableMouseWheel then
                 t:EnableMouseWheel(true)
                 t:HookScript("OnMouseWheel", OnWmWheel)
@@ -1864,45 +1628,35 @@ local function SkinCoreGamePanels()
         SlashCmdList["AKAMEMAPRESET"] = function()
             local mdb = GetWorldMapDB()
             if mdb then mdb.pos = nil end
-            wmZoom = 1.0
-            wmPanX, wmPanY = 0, 0
             if IsWorldMapMini() and not InCombatLockdown() then
                 pcall(function()
                     WorldMapFrame:SetScale(1.0)
                     WorldMapFrame:ClearAllPoints()
                     WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
                 end)
-                ClampAndApplyZoom()
                 ScheduleBlobRedraw(0.04)
             end
-            AkameUI:Print("Mapa del Mundo centrado y zoom 1x restaurado.")
+            AkameUI:Print("Mapa del Mundo centrado.")
         end
 
         SyncWmDragBar()
         WorldMapFrame:HookScript("OnShow", function()
+            LayoutWorldMapChrome()
             SyncWmDragBar()
-            if IsWorldMapMini() then
-                ApplyMiniMapSaved()
-            else
-                DetachMiniZoom()
-            end
-        end)
-        WorldMapFrame:HookScript("OnHide", function()
-            panning = false
-            panFrame:Hide()
+            if IsWorldMapMini() then ApplyMiniMapSaved() end
         end)
         if WorldMap_ToggleSizeDown then
             hooksecurefunc("WorldMap_ToggleSizeDown", function()
+                LayoutWorldMapChrome()
                 SyncWmDragBar()
                 ApplyMiniMapSaved()
             end)
         end
         if WorldMap_ToggleSizeUp then
             hooksecurefunc("WorldMap_ToggleSizeUp", function()
-                DetachMiniZoom()
-                SyncWmDragBar()
                 LayoutWorldMapChrome()
-                ScheduleBlobRedraw(0.05)
+                SyncWmDragBar()
+                ScheduleBlobRedraw(0.04)
             end)
         end
     end
