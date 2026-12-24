@@ -1456,6 +1456,19 @@ local function SkinCoreGamePanels()
         if WorldMap_ToggleSizeUp then hooksecurefunc("WorldMap_ToggleSizeUp", LayoutWorldMapChrome) end
         if WorldMapFrame_AdjustMapAndQuestList then hooksecurefunc("WorldMapFrame_AdjustMapAndQuestList", LayoutWorldMapChrome) end
 
+        -- Mapa del Mundo movible + Zoom REAL interno 1x-3x (AkameUI v3.2.16)
+        local function IsWorldMapMini()
+            return (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE)
+        end
+
+        local function GetWorldMapDB()
+            if not AkameUI.db then return nil end
+            if type(AkameUI.db.worldmap) ~= "table" then
+                AkameUI.db.worldmap = { pos = nil }
+            end
+            return AkameUI.db.worldmap
+        end
+
         local wmZoom = 1.0
         local wmPanX, wmPanY = 0, 0
         local wmBaseScale = nil
